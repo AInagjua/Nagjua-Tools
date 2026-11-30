@@ -359,19 +359,60 @@ async function removeFile(fileId){
   if (state.lastQuery) runSearch(state.lastQuery);
 }
 
+const VCH_TYPES = ['receipt','payment','contra','journal','sales','purchase','debit note','credit note'];
+
+// "21,337" -> 21337, but a date like "25-Nov-26" -> NaN (parseFloat gave 25)
+function parseAmount(v){
+  if (v === undefined || v === null) return NaN;
+  const s = String(v).replace(/,/g, '').trim();
+  if (s === '' || !/^-?\d+(\.\d+)?$/.test(s)) return NaN;
+  return Number(s);
+}
+
+// Find the header row and map columns by name
+function detectColumns(arr){
+  for (let i = 0; i < Math.min(arr.length, 30); i++) {
+    const cells = arr[i].map(c => String(c == null ? '' : c).trim().toLowerCase());
+    const pIdx = cells.indexOf('particulars');
+    if (pIdx === -1) continue;
+    const find = (...names) => { for (const n of names) { const k = cells.indexOf(n); if (k !== -1) return k; } return -1; };
+    const cols = {
+      headerRow: i,
+      date: find('date'),
+      particulars: pIdx,
+      vchType: find('vch type', 'voucher type'),
+      instNo: find('inst no.', 'inst no', 'instrument no.', 'instrument no', 'cheque no.', 'cheque no'),
+      deposit: find('deposit', 'debit'),
+      withdrawal: find('withdrawal', 'credit')
+    };
+    if (cols.deposit !== -1 && cols.withdrawal !== -1) return cols;
+  }
+  // Fallback: your old fixed 7-column layout
+  return { headerRow: -1, date: 0, particulars: 1, vchType: -1, instNo: 2, deposit: 5, withdrawal: 6 };
+}
+
 function parseSheetRows(sheet){
   const arr = XLSX.utils.sheet_to_json(sheet, { header: 1, raw: false, dateNF: 'yyyy-mm-dd', defval: '' });
+  const cols = detectColumns(arr);
   const rows = [];
-  for (const row of arr) {
-    const particulars = row[1];
+  for (let i = cols.headerRow + 1; i < arr.length; i++) {
+    const row = arr[i];
+    const particulars = row[cols.particulars];
     if (!particulars || typeof particulars !== 'string' || !particulars.trim()) continue;
-    const deposit = parseFloat(row[5]);
-    const withdrawal = parseFloat(row[6]);
+    const deposit = parseAmount(row[cols.deposit]);
+    const withdrawal = parseAmount(row[cols.withdrawal]);
     if (isNaN(deposit) && isNaN(withdrawal)) continue;
+
+    let instNo = (cols.instNo !== -1 && row[cols.instNo] != null) ? String(row[cols.instNo]).trim() : '';
+    // If Inst No. is empty, the cheque/UTR may be under Vch Type
+    if (!instNo && cols.vchType !== -1) {
+      const v = String(row[cols.vchType] == null ? '' : row[cols.vchType]).trim();
+      if (v && !VCH_TYPES.includes(v.toLowerCase())) instNo = v;
+    }
     rows.push({
-      date: row[0] || '',
+      date: row[cols.date] || '',
       particulars: particulars.trim(),
-      instNo: (row[2] !== undefined && row[2] !== null) ? String(row[2]).trim() : '',
+      instNo,
       deposit: isNaN(deposit) ? null : deposit,
       withdrawal: isNaN(withdrawal) ? null : withdrawal
     });
@@ -457,7 +498,7 @@ function runSearch(query){
     seen.add(key);
     deduped.push(r);
   }
-  const rows = deduped.sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+  const rows = deduped.sort((a, b) => normalizeDateForDedup(a.date).localeCompare(normalizeDateForDedup(b.date)));
   resultsEl.innerHTML = `<table class="txn-table">
     <thead><tr><th>Date</th><th>Account</th><th>Particulars</th><th>Inst No.</th><th class="num">Deposit</th><th class="num">Withdrawal</th><th></th></tr></thead>
     <tbody>
