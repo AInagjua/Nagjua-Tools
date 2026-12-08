@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TDS Sheet Tool - Nagjua Group</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#0f172a;--navy2:#111a2e;--gold:#b8860b;--gold2:#d4a017;--cream:#f6f5f1;--line:#e3e0d8;--muted:#64748b;--link:#7aa2d6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--cream);color:var(--navy);font-family:'Source Sans 3',Arial,Helvetica,sans-serif;font-size:14px}
+header{background:var(--navy);border-bottom:3px solid var(--gold2);padding:14px 32px;display:flex;align-items:center;justify-content:space-between}
+.brand{font-family:'Playfair Display',Georgia,serif;font-weight:800;font-size:20px;color:#fff;line-height:1.1}
+.brand span{color:var(--gold2)}
+.sub{font-size:9.5px;letter-spacing:1.6px;color:var(--link);margin-top:3px;font-weight:600}
+header a{color:var(--link);font-size:11.5px;text-decoration:none}header a:hover{text-decoration:underline}
+main{max-width:520px;margin:28px auto 40px;padding:0 12px}
+.card{background:#fff;border-radius:8px;margin-bottom:20px;box-shadow:0 1px 3px rgba(15,23,42,.08);overflow:hidden}
+.ch{background:var(--navy);color:#fff;padding:18px 20px;display:flex;align-items:center;gap:14px}
+.num{flex:0 0 26px;height:26px;border-radius:50%;background:var(--gold);color:var(--navy);font-weight:700;font-size:12px;display:flex;align-items:center;justify-content:center}
+.ch h3{margin:0;font-family:'Playfair Display',Georgia,serif;font-size:16.5px;font-weight:700}
+.ch p{margin:3px 0 0;font-size:11.5px;color:#a9b8cc}
+.cb{padding:20px}
+.pick{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.btn{background:var(--navy);color:#fff;border:0;border-radius:4px;padding:10px 16px;font:700 12px 'Source Sans 3',Arial,sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.btn svg{width:11px;height:11px;fill:#fff}
+.fn{font-size:12px;color:var(--muted);word-break:break-all}.fn.ok{color:#15803d;font-weight:600}.fn.warn{color:#b45309}
+.run{width:100%;background:var(--gold);color:#fff;border:0;border-radius:4px;padding:12px;font:700 15px 'Playfair Display',Georgia,serif;cursor:pointer}
+.run:disabled{opacity:.55;cursor:default}.run:hover:not(:disabled){background:#a57708}
+.foot{text-align:center;font-size:11.5px;color:var(--muted);margin-top:10px}.foot b{color:var(--navy);font-weight:600}
+#log{white-space:pre-wrap;font-size:12.5px;line-height:1.55;margin-top:14px}#log:empty{display:none}
+.err{color:#b91c1c}#dl a{display:block;text-align:center;margin-top:10px;color:var(--gold);font-weight:700}
+table{border-collapse:collapse;width:100%;font-size:12px}th,td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left;vertical-align:top}
+th{font-size:11px;color:var(--muted);font-weight:600}
+input[type=text],input[type=number],select{width:100%;padding:5px;border:1px solid var(--line);border-radius:4px;font:inherit;background:#fff}
+.sm{background:#fff;color:var(--navy);border:1px solid var(--navy);border-radius:4px;padding:5px 10px;font:600 11.5px 'Source Sans 3',Arial,sans-serif;cursor:pointer}
+.x{border:0;background:none;color:#b91c1c;font-size:15px;cursor:pointer;padding:2px 6px}
+.hint{font-size:11.5px;color:var(--muted);margin-top:10px;line-height:1.5}
+</style></head><body>
+<header><div><div class="brand">Nagjua <span>Group</span></div><div class="sub">TDS SHEET TOOL</div></div><a href="index.html">&larr; All tools</a></header>
+<main>
+<div id="slots"></div>
+
+<button class="run" id="go" disabled>Make TDS Sheet</button>
+<div class="foot">File name: <b id="fname">-.xlsx</b> &middot; sheets: TDS Sheet, Comparison, TDS Register, Party Summary</div>
+<div id="dl"></div><div id="log"></div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+<script>
+/* TDS engine: raw ERP exports -> TDS Sheet, Party Summary, Comparison, TDS Register (formulas embedded) */
+(function (root) {
+'use strict';
+
+const SECTION = {
+  1012: '393(1) Sl. 3(iii)', 1023: '393(1) Sl. 6(i).D(a)', 1024: '393(1) Sl. 6(i).D(b)',
+  1006: '393(1) Brokerage / Commission', 1026: '393(1) Sl. 6(iii).D(a)', 1027: '393(1) Sl. 6(iii).D(b)', 1031: '393(1) Sl. 8(ii)'
+};
+const CODE_RATE = { 1023: 0.01, 1024: 0.02 };
+
+const key = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().toUpperCase();
+const num = x => { const n = parseFloat(x); return isNaN(n) ? 0 : n; };
+const r2 = x => Math.round((x + Number.EPSILON) * 100) / 100;
+const pad = n => (n < 10 ? '0' : '') + n;
+
+function colL(n) { let s = ''; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
+
+function toDate(v) { // -> {y,m,d} or null
+  if (v == null || v === '') return null;
+  if (typeof v === 'number') { const d = new Date(Math.round((v - 25569) * 86400000)); return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate() }; }
+  if (v instanceof Date) return { y: v.getFullYear(), m: v.getMonth() + 1, d: v.getDate() };
+  const s = String(v).trim().replace(/ /g, ' ');
+  let m = s.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/); if (m) return { y: +m[3], m: +m[2], d: +m[1] };
+  m = s.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return { y: +m[1], m: +m[2], d: +m[3] };
+  return null;
+}
+const dkey = d => d.y + '-' + pad(d.m) + '-' + pad(d.d);
+const mkey = d => d.y + '-' + pad(d.m);
+const utc = d => new Date(Date.UTC(d.y, d.m - 1, d.d));
+const titleCase = s => String(s).toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase());
+
+function sheetRows(XLSX, buf) {
+  const wb = XLSX.read(buf, { type: 'array' });
+  const ws = wb.Sheets[wb.SheetNames[0]];
+  const rg = XLSX.utils.decode_range(ws['!ref']); rg.s.c = 0; rg.s.r = 0; ws['!ref'] = XLSX.utils.encode_range(rg);
+  return XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null, blankrows: true });
+}
+
+/* ---------------- parsing ---------------- */
+function parseTB(rows) {
+  const parties = {}; let g = null; let company = ''; let range = null;
+  for (const r of rows) {
+    const c0 = r[0] == null ? '' : String(r[0]);
+    let m = c0.match(/^Company\s*:\s*(.+)$/i); if (m) company = m[1].trim();
+    m = c0.match(/From Date\s*:\s*(\d+)\/(\d+)\/(\d{4})\s*To Date\s*:\s*(\d+)\/(\d+)\/(\d{4})/i);
+    if (m) range = { from: { y: +m[3], m: +m[2], d: +m[1] }, to: { y: +m[6], m: +m[5], d: +m[4] } };
+    const lvl = r[8];
+    if (typeof lvl !== 'number') continue;
+    if (lvl === 4) g = String(r[1]).trim().startsWith('SUNDRY CRED') ? String(r[1]).trim() : null;
+    else if (lvl === 5 && g) parties[key(r[1])] = { name: String(r[1]).trim(), group: g.split('- ').pop().trim(), odr: num(r[2]), ocr: num(r[3]) };
+    else if (lvl && lvl < 4) g = null;
+  }
+  return { parties, company, range };
+}
+function tableAt(rows, test) {
+  const h = rows.findIndex(test); if (h < 0) throw new Error('Header row not found');
+  const H = rows[h]; return rows.slice(h + 1).map(r => { const o = {}; H.forEach((n, i) => { if (n != null) o[String(n).trim()] = r[i]; }); return o; });
+}
+function parseBills(nsRows, pbRows) {
+  const B = [];
+  const ns = tableAt(nsRows, r => r[0] === 'Business Unit').filter(a => a['Business Unit']);
+  for (const a of ns) B.push({ p: key(a['Supplier']), d: toDate(a['Document Date']), tax: num(a['01.BASIC']), tds: num(a['25.TDS']), head: String(a['Expense Head'] || '').trim(), gst: a['GSTIN'], gross: num(a['22.Gross']), no: String(a['Bill No'] == null ? '' : a['Bill No']).trim() });
+  const pb = tableAt(pbRows, r => r[0] === 'Business Unit').filter(a => a['Business Unit']);
+  for (const a of pb) {
+    const c = k => num(a[k]);
+    const tax = c('001.BASIC') - Math.abs(c('003.DISCOUNT')) - Math.abs(c('004.DISCOUNT (QTY BASE)')) + c('050.INSURANCE CHARGES(BEFORE GST)') + c('052.FREIGHT(BEFORE GST)') + c('056.LOADING & HANDLING CHARGES (BEFORE GST)');
+    B.push({ p: key(a['Supplier']), d: toDate(a['Document Date']), tax: r2(tax), tds: c('100.TDS'), head: '', gst: a['GSTIN'], gross: c('098.Gross'), no: String(a['Bill No'] == null ? '' : a['Bill No']).trim() });
+  }
+  return B.filter(b => b.d);
+}
+function parseCash(rows, parties) {
+  const h = rows.findIndex(r => r[1] === 'COMPANYNAME'); if (h < 0) throw new Error('Cash/Bank header row not found');
+  const docs = new Map();
+  for (const r of rows.slice(h + 1)) {
+    if (r[4] !== 'RECEIPT / PAYMENT') continue;
+    const d = toDate(r[6]); if (!d) continue;
+    const p = key(r[7]); if (!parties[p]) continue;
+    const k = p + '|' + r[5] + '|' + dkey(d);
+    const o = docs.get(k) || { p, d, dr: 0, cr: 0, no: String(r[5] || '') };
+    o.dr += num(r[10]); o.cr += num(r[11]); docs.set(k, o);
+  }
+  return [...docs.values()];
+}
+function parseRegister(rows, company) {
+  const h = rows.findIndex(r => r[0] === 'Company'); if (h < 0) throw new Error('TDS report header row not found');
+  const head = rows[h].map(x => (x == null ? '' : x));
+  const data = rows.slice(h + 1).filter(r => r[0] && (!company || key(r[0]) === key(company)) && r[head.indexOf('Supplier')]);
+  return { head, data, h, rows };
+}
+
+/* ---------------- classification (same rules as the working sheet) ---------------- */
+const NOTDS = ['FUEL', 'TELEPHONE', 'INTERNET', 'INSURANCE', 'PURCHASE', 'STAFF WELFARE', 'OFFICE', 'CLUB HOUSE', 'MEMBERSHIP', 'PRINTING', 'DISH', 'VEHICLE'];
+const CONTRACT = ['ADVERTIS', 'REPAIR', 'CLEANING', 'FREIGHT', 'HIRING', 'WATCHMAN', 'GARDEN', 'BOREWELL', 'CONSTRUCTION', 'FITTING', 'PAINTING', 'POP', 'PLUMBING', 'ELECTRICAL EXP', 'FABRICATION', 'PUMPING', 'NAGJUA FOUNDATION'];
+const PROF = ['ARCHITECT', 'LEGAL', 'CONSULT', 'AUDIT', 'RECRUIT', 'SOFTWARE'];
+const has = (s, arr) => arr.some(k => s.includes(k));
+function mostCommon(m) { let best = null, bv = -Infinity; for (const [k, v] of m) if (v > bv) { best = k; bv = v; } return best; }
+function classify(p, parties, bills) {
+  const v = parties[p], g = v.group;
+  const heads = new Map(), rs = new Map();
+  for (const b of bills) {
+    const h = b.head.toUpperCase() || 'GOODS (GRN)'; heads.set(h, (heads.get(h) || 0) + b.tax);
+    if (b.tds && b.tax) { const k = Math.round(b.tds / b.tax * 1000) / 10; rs.set(k, (rs.get(k) || 0) + 1); }
+  }
+  const top = heads.size ? mostCommon(heads) : '';
+  const seen = rs.size ? mostCommon(rs) : null;
+  let pt = null;
+  const gs = bills.map(b => b.gst).filter(x => x && String(x).length === 15);
+  if (gs.length) { const ch = String(gs[0])[5].toUpperCase(); pt = (ch === 'P' || ch === 'H') ? 'ind' : 'oth'; }
+  else if (seen === 1) pt = 'ind'; else if (seen === 2) pt = 'oth';
+  else pt = /PVT|PRIVATE|LIMITED|LTD|LLP/.test(v.name.toUpperCase()) ? 'oth' : 'ind';
+  const cr = pt === 'ind' ? 0.01 : 0.02;
+  const C = ['194C', cr], J = ['194J', 0.10], T = ['194JT', 0.02], Q = ['194Q', 0.001], N = ['No TDS', 0], R = ['REVIEW', 0];
+  let s;
+  if (g.startsWith('LAND')) s = ['194IA', 0.01];
+  else if (seen === 10) s = J;
+  else if ((seen === 1 || seen === 2) && top === 'GOODS (GRN)') s = ['194C', seen / 100];
+  else if (seen === 0.1 || top === 'GOODS (GRN)') s = Q;
+  else if (g === 'REIMBURSMENT') s = R;
+  else if (has(top, ['BROKERAGE', 'COMMISSION'])) s = ['194H', 0.02];
+  else if (g === 'CONTRACTORS') s = C;
+  else if (g === 'PROFESSIONALS' || has(top, PROF)) s = J;
+  else if (has(top, CONTRACT)) s = C;
+  else if (has(top, NOTDS)) s = N;
+  else if (g === 'MATERIALS') s = Q;
+  else if (seen) s = C;
+  else s = R;
+  return s;
+}
+function toCode(sec, rate) {
+  if (sec === '194C') return rate <= 0.015 ? 1023 : 1024;
+  return { '194Q': 1031, '194J': 1027, '194JT': 1026, '194IA': 1012, '194H': 1006 }[sec] || null;
+}
+
+/* ---------------- main ---------------- */
+async function buildTds(input, libs, opts) {
+  const { XLSX, ExcelJS } = libs;
+  opts = opts || {};
+  const tbR = sheetRows(XLSX, input.tb), nsR = sheetRows(XLSX, input.nonstores), pbR = sheetRows(XLSX, input.purchase), cbR = sheetRows(XLSX, input.cash);
+  const tb = parseTB(tbR);
+  const parties = tb.parties;
+  if (!Object.keys(parties).length) throw new Error('No sundry creditor parties found in the Trial Balance');
+  const company = opts.company || tb.company || 'COMPANY';
+  const range = tb.range || { from: { y: 2026, m: 4, d: 1 }, to: { y: 2027, m: 3, d: 31 } };
+  const inR = d => dkey(d) >= dkey(range.from) && dkey(d) <= dkey(range.to);
+  const B = parseBills(nsR, pbR).filter(b => inR(b.d));
+  const docs = parseCash(cbR, parties).filter(x => inR(x.d));
+  let reg = null;
+  if (input.register) reg = parseRegister(sheetRows(XLSX, input.register), company);
+
+  // activity per (party, date)
+  const A = new Map();
+  let seq = 0; const act = (p, d) => { const k = p + '|' + dkey(d) + '|' + (seq++); let a = A.get(k); if (!a) { a = { p, d, tax: 0, pay: 0, bt: 0, pt: 0, tds: 0, held: 0, net: 0, gross: 0, no: [] }; A.set(k, a); } return a; };
+  const billsBy = {};
+  for (const b of B) {
+    (billsBy[b.p] = billsBy[b.p] || []).push(b);
+    if (!parties[b.p]) continue;
+    const a = act(b.p, b.d); a.kind = 'B'; a.tax += b.tax; a.tds += b.tds; a.net += b.gross - b.tds; a.gross += b.gross; a.no.push(b.no);
+    if (b.tax > 30000) a.bt += b.tax;
+  }
+  for (const x of docs) {
+    if (!(x.dr || x.cr)) continue;
+    const a = act(x.p, x.d); a.kind = 'P'; a.no.push(x.no); const amt = x.cr ? x.cr : -x.dr; a.pay += amt; if (x.cr) a.held += x.dr; if (amt > 30000) a.pt += amt;
+  }
+  const actList = [...A.values()];
+  const plist = [...new Set(actList.map(a => a.p))].sort((a, b) => parties[a].name.toUpperCase() < parties[b].name.toUpperCase() ? -1 : 1);
+
+  // section / rate / code
+  const RATE_OF = { 1006: 0.02, 1012: 0.01, 1023: 0.01, 1024: 0.02, 1026: 0.02, 1027: 0.10, 1031: 0.001 };
+  const regSec = {};
+  if (reg) { const iS = reg.head.indexOf('Supplier'), iC = reg.head.indexOf('ETDS Section Code'); const cnt = {};
+    for (const r of reg.data) { const k = key(r[iS]), c = +r[iC]; if (!c) continue; cnt[k] = cnt[k] || new Map(); cnt[k].set(c, (cnt[k].get(c) || 0) + 1); }
+    for (const k in cnt) regSec[k] = mostCommon(cnt[k]); }
+  const info = {};
+  for (const p of plist) {
+    const s = classify(p, parties, billsBy[p] || []);
+    let code = toCode(s[0], s[1]); let rate = s[1]; let sec = s[0];
+    if (regSec[p] && RATE_OF[regSec[p]] != null) { code = regSec[p]; rate = RATE_OF[code]; }
+    info[p] = { code, rate: code ? rate : 0, sec: code ? SECTION[code] : s[0] };
+  }
+  // GST inside an advance: the GST ratio the supplier charges on its bills; no bills -> 18% for a company (Pvt/Ltd/LLP), 0 for others
+  const gstPct = p => { const bs = (billsBy[p] || []).filter(b => b.tax > 0); const t = bs.reduce((x, b) => x + b.tax, 0), g = bs.reduce((x, b) => x + b.gross, 0);
+    if (t > 0) { const k = g / t - 1; return k > 0.001 ? Math.round(k * 10000) / 10000 : 0; }
+    return /\b(PVT|PRIVATE|LTD|LIMITED|LLP)\b/.test(parties[p].name.toUpperCase()) ? 0.18 : 0; };
+
+  // ---------------- workbook ----------------
+  const wb = new ExcelJS.Workbook(); wb.calcProperties = { fullCalcOnLoad: true };
+  const FONT = { name: 'Arial', size: 10 }, BLUE = { name: 'Arial', size: 10, color: { argb: 'FF0000FF' } };
+  const HDR = { name: 'Arial', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+  const fillH = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F4E78' } };
+  const fillY = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF2CC' } };
+  const NF = '#,##0.00;-#,##0.00;"-"', PC = '0.00%;-0.00%;"-"';
+  const ts = wb.addWorksheet('TDS Sheet'), cm = wb.addWorksheet('Comparison'), rg = wb.addWorksheet('TDS Register'), sm = wb.addWorksheet('Party Summary'), ws = wb.addWorksheet('Workings', { state: 'hidden' });
+  const f = (cell, formula, fmt) => { cell.value = { formula }; cell.font = FONT; if (fmt) cell.numFmt = fmt; };
+  const v = (cell, val, fmt, font) => { cell.value = val; cell.font = font || FONT; if (fmt) cell.numFmt = fmt; };
+
+  const title = company + ' - TDS Sheet (' + pad(range.from.d) + '-' + pad(range.from.m) + '-' + range.from.y + ' to ' + pad(range.to.d) + '-' + pad(range.to.m) + '-' + range.to.y + ')';
+  ws.getCell('A2').value = 'Workings for the TDS Sheet - do not edit; columns A, C-J, N and S come from the TDS Sheet'; ws.getCell('A2').font = { name: 'Arial', size: 10, italic: true };
+  ws.getCell('A1').value = title; ws.getCell('A1').font = { name: 'Arial', size: 12, bold: true };
+  const H = ['Date', 'Entry', 'Party Name', 'Invoice / Voucher No', 'Invoice Value (incl. GST)', 'Ledger Group', 'Opening Debit Balance', 'Opening Credit Balance', 'Taxable Value', 'Payment', 'Chargeable Value', 'Closing Debit Balance', 'Closing Credit Balance', 'TDS Rate', 'TDS Amount', 'Advance (TDS line in voucher)', 'TDS Remark', 'Section', 'Code', 'GST % inside advance', 'Advance taxable (excl. GST)', 'Advance already taxed, not yet adjusted (before)', 'Bill Net Payable (incl. GST, less TDS)', 'Advance not yet adjusted (after)', 'Cumulative Invoice Value from April (incl. GST)', 'Taxable above Rs 50 lakh (excl. GST)', 'Payable for this year\'s bills before this entry (opening credit not counted)'];
+  const W = [11, 9, 46, 22, 16, 16, 15, 15, 15, 15, 16, 15, 15, 9, 13, 12, 42, 20, 8, 12, 16, 18, 18, 18, 18, 18, 20];
+  H.forEach((h, i) => { const c = ws.getCell(3, i + 1); c.value = h; c.font = HDR; c.fill = fillH; c.alignment = { wrapText: true, vertical: 'middle', horizontal: 'center' }; ws.getColumn(i + 1).width = W[i]; });
+  ws.getRow(3).height = 42;
+
+  let r = 4; const psRows = [];
+  const tlist = plist.filter(p => info[p].code), nlist = plist.filter(p => !info[p].code);
+  for (const p of tlist) {
+    const P = parties[p], I = info[p], code = I.code;
+    const days = actList.filter(a => a.p === p).sort((a, b) => dkey(a.d) < dkey(b.d) ? -1 : dkey(a.d) > dkey(b.d) ? 1 : (a.kind === 'P' ? 0 : 1) - (b.kind === 'P' ? 0 : 1));
+    const s = r, e = r + days.length - 1;
+    const months = []; for (const a of days) { const mk = mkey(a.d); if (!months.length || months[months.length - 1].mk !== mk) months.push({ mk, rows: [] }); months[months.length - 1].rows.push(a); }
+    let rr = s; const monthEnd = {}; months.forEach(mo => { mo.a = rr; mo.e = rr + mo.rows.length - 1; monthEnd[mo.e] = mo; rr = mo.e + 1; });
+    for (let i = s; i <= e; i++) {
+      const a = days[i - s], first = i === s;
+      const row = ws.getRow(i), c = n => row.getCell(n);
+      v(c(1), utc(a.d), 'dd-mm-yyyy'); v(c(2), a.kind === 'P' ? 'Payment' : 'Bill'); v(c(3), P.name);
+      if (a.no.filter(x => x).length) v(c(4), a.no.filter(x => x).join(', '), '@');
+      v(c(5), r2(a.gross), NF, BLUE); v(c(6), titleCase(P.group));
+      if (first) { v(c(7), P.odr, NF, BLUE); v(c(8), P.ocr, NF, BLUE); v(c(20), gstPct(p), '0%', BLUE); }
+      v(c(9), r2(a.tax), NF, BLUE); v(c(10), r2(a.pay), NF, BLUE);
+      if (a.kind === 'P' && a.held > 0 && a.pay > 0) v(c(16), 'Y', null, BLUE);
+      v(c(14), I.rate, PC, BLUE); v(c(18), I.sec, null, BLUE); if (code) v(c(19), code, '0', BLUE);
+      v(c(23), r2(a.net), NF, BLUE);
+      // advance taxed on payment (voucher with TDS line), excluding GST
+      f(c(27), first ? `-MAX(0,N($G$${s})-N($H$${s}))` : `ROUND(-MAX(0,N($G$${s})-N($H$${s}))+SUM($W$${s}:W${i - 1})-SUM($J$${s}:J${i - 1}),2)`, NF);
+      f(c(21), `IF(P${i}="Y",ROUND(MAX(0,J${i}-MAX(0,AA${i}))/(1+$T$${s}),2),0)`, NF);
+      // advance already taxed and not yet set against bills (opening debit = advance taxed last year)
+      f(c(22), first ? `ROUND(MAX(0,N($G$${s})-N($H$${s}))/(1+$T$${s}),2)` : `X${i - 1}`, NF);
+      f(c(24), `ROUND(V${i}+U${i}-MIN(V${i}+U${i},MAX(0,I${i})),2)`, NF);
+      // material: cumulative invoice value from April, taxable above Rs 50 lakh
+      f(c(25), `SUM($E$${s}:E${i})`, NF);
+      f(c(26), `IF(E${i}<=0,0,ROUND(MAX(0,Y${i}-MAX(5000000,Y${i}-E${i}))*I${i}/E${i},2))`, NF);
+      // chargeable, TDS (each entry rounded to the rupee), remark
+      f(c(11), `IF(S${i}=1031,Z${i},ROUND(MAX(0,I${i}-V${i}-U${i})+U${i},2))`, NF);
+      f(c(15), `ROUND(K${i}*N${i},0)`, NF);
+      const bal = `N($G$${s})-N($H$${s})+SUM($J$${s}:J${i})-SUM($W$${s}:W${i})`;
+      f(c(12), `MAX(0,ROUND(${bal},2))`, NF); f(c(13), `MAX(0,ROUND(-(${bal}),2))`, NF);
+      f(c(17), `IF(O${i}>0,IF(U${i}>0,"TDS on advance payment",IF(S${i}=1031,"TDS on bill: value above Rs 50 lakh","TDS on bill")),IF(I${i}>0,IF(S${i}=1031,"No TDS: within Rs 50 lakh","No TDS: bill covered by advance already taxed"),IF(J${i}>0,"No TDS: payment against bill",IF(J${i}<0,"No TDS: refund / reversal",""))))`);
+      c(17).fill = fillY; c(19).fill = fillY;
+      if (monthEnd[i]) psRows.push({ p, mo: monthEnd[i], s, e });
+    }
+    r = e + 1;
+  }
+  const last = r - 1;
+  ws.getCell(r, 3).value = 'TOTAL (filtered rows)'; ws.getCell(r, 3).font = { name: 'Arial', size: 10, bold: true };
+  for (const L of ['E', 'G', 'H', 'I', 'J', 'K', 'O']) { const c = ws.getCell(`${L}${r}`); c.value = { formula: `SUBTOTAL(9,${L}4:${L}${last})` }; c.font = { name: 'Arial', size: 10, bold: true }; c.numFmt = NF; }
+  ws.views = [{ state: 'frozen', xSplit: 5, ySplit: 3 }];
+  ws.autoFilter = `A3:AA${last}`;
+
+  // ---------------- simple TDS Sheet (inputs live here; Workings links to them) ----------------
+  ts.getCell('A1').value = title; ts.getCell('A1').font = { name: 'Arial', size: 12, bold: true };
+  const TH = [['Date', 11, 1], ['Party Name', 46, 3], ['Invoice No', 22, 4], ['Invoice Value (incl. GST)', 16, 5], ['Ledger Group', 16, 6], ['Opening Debit', 14, 7], ['Opening Credit', 14, 8], ['Taxable Value', 15, 9], ['Payment', 15, 10], ['Chargeable Value', 16, 0], ['Closing Debit', 15, 0], ['Closing Credit', 15, 0], ['Section Code', 9, 19], ['TDS Rate', 8, 14], ['TDS Amount', 13, 0], ['TDS Remark', 60, 0]];
+  TH.forEach(([h, w], n) => { const c = ts.getCell(3, n + 1); c.value = h; c.font = HDR; c.fill = fillH; c.alignment = { wrapText: true, vertical: 'middle', horizontal: 'center' }; ts.getColumn(n + 1).width = w; });
+  ts.getRow(3).height = 32;
+  for (let i = 4; i <= last; i++) {
+    TH.forEach(([h, w, oc], n) => {
+      const t = ts.getCell(i, n + 1), L = colL(n + 1);
+      if (oc) {
+        const o = ws.getCell(i, oc); const val = o.value;
+        if (val == null || val === '') return;
+        t.value = val; t.font = o.font; if (o.numFmt) t.numFmt = o.numFmt;
+        o.value = { formula: `'TDS Sheet'!${L}${i}` };
+      } else {
+        const fm = { 10: `Workings!K${i}`, 11: `Workings!L${i}`, 12: `Workings!M${i}`, 15: `Workings!O${i}`, 16: `Workings!Q${i}&""` }[n + 1];
+        f(t, fm, n + 1 === 16 ? null : NF);
+      }
+      if (n + 1 === 13 || n + 1 === 16) t.fill = fillY;
+    });
+  }
+  ts.getCell(last + 1, 2).value = 'TOTAL (filtered rows)'; ts.getCell(last + 1, 2).font = { name: 'Arial', size: 10, bold: true };
+  for (const L of ['D', 'F', 'G', 'H', 'I', 'J', 'O']) { const c = ts.getCell(`${L}${last + 1}`); c.value = { formula: `SUBTOTAL(9,${L}4:${L}${last})` }; c.font = { name: 'Arial', size: 10, bold: true }; c.numFmt = NF; }
+  ts.views = [{ state: 'frozen', xSplit: 2, ySplit: 3 }];
+  ts.autoFilter = `A3:P${last}`;
+
+  // ---------------- Party Summary ----------------
+  const SH = ['Month', 'Party Name', 'Invoice No', 'Ledger Group', 'Section', 'Code', 'Opening Debit', 'Opening Credit', 'Taxable Value', 'Payment', 'Chargeable Value', 'Closing Debit', 'Closing Credit', 'TDS as per Sheet', 'TDS in Books (bills + payments)', 'Difference (Sheet - Books)', 'TDS Remark'];
+  const SW = [11, 48, 30, 17, 20, 8, 15, 15, 15, 15, 16, 15, 15, 15, 18, 18, 48];
+  SH.forEach((h, i) => { const c = sm.getCell(1, i + 1); c.value = h; c.font = HDR; c.fill = fillH; c.alignment = { wrapText: true, vertical: 'middle', horizontal: 'center' }; sm.getColumn(i + 1).width = SW[i]; });
+  sm.getRow(1).height = 30;
+  let i = 2, prev = null;
+  const sf = (col, y, m, ldim) => `SUMIFS(Workings!$${col}$4:$${col}$${last},Workings!$C$4:$C$${last},$B${i},Workings!$A$4:$A$${last},">="&$A${i},Workings!$A$4:$A$${last},"<="&DATE(${y},${m},${ldim}))`;
+  for (const pr of psRows) {
+    const p = pr.p, P = parties[p], I = info[p], mo = pr.mo; const first = p !== prev; prev = p;
+    const [y, m] = mo.mk.split('-').map(Number); const ld = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    const row = sm.getRow(i), c = n => row.getCell(n);
+    v(c(1), new Date(Date.UTC(y, m - 1, 1)), 'mmm-yyyy'); v(c(2), P.name);
+    const inv = mo.rows.map(a => a.no.filter(x => x).join(', ')).filter(x => x).join(', ');
+    if (inv) v(c(3), inv, '@'); v(c(4), titleCase(P.group)); v(c(5), I.sec); c(5).fill = fillY; if (I.code) v(c(6), I.code, '0'); c(6).fill = fillY;
+    if (first) { v(c(7), P.odr, NF, BLUE); v(c(8), P.ocr, NF, BLUE); } else { f(c(7), `L${i - 1}`, NF); f(c(8), `M${i - 1}`, NF); }
+    f(c(9), sf('I', y, m, ld), NF); f(c(10), sf('J', y, m, ld), NF); f(c(11), sf('K', y, m, ld), NF);
+    const bal = `G${i}-H${i}+J${i}-${sf('W', y, m, ld)}`;
+    f(c(12), `MAX(0,ROUND(${bal},2))`, NF); f(c(13), `MAX(0,ROUND(-(${bal}),2))`, NF);
+    f(c(14), sf('O', y, m, ld), NF);
+    v(c(15), r2(mo.rows.reduce((x, a) => x + a.tds + a.held, 0)), NF, BLUE);
+    f(c(16), `N${i}-O${i}`, NF);
+    f(c(17), `IF(N${i}>0,"TDS due",IF(K${i}=0,IF(F${i}=1031,"No TDS: within Rs 50 lakh","No TDS: nothing chargeable this month"),"No TDS"))`); c(17).fill = fillY;
+    i++;
+  }
+  const sLast = i - 1;
+  sm.getCell(i, 2).value = 'TOTAL (filtered rows)'; sm.getCell(i, 2).font = { name: 'Arial', size: 10, bold: true };
+  for (const L of ['I', 'J', 'K', 'N', 'O', 'P']) { const c = sm.getCell(`${L}${i}`); c.value = { formula: `SUBTOTAL(9,${L}2:${L}${sLast})` }; c.font = { name: 'Arial', size: 10, bold: true }; c.numFmt = NF; }
+  sm.views = [{ state: 'frozen', xSplit: 3, ySplit: 1 }]; sm.autoFilter = `A1:Q${sLast}`;
+
+  // ---------------- TDS Register (kept exactly in the report's own layout) ----------------
+  let regFirst = 2, regLast = 1, supCol = 'T', tdsCol = 'Q', regHead = [];
+  if (reg) {
+    regHead = reg.head;
+    const RF = { name: 'Segoe UI', size: 7 }, RB = { name: 'Segoe UI', size: 7, bold: true };
+    const rwb = XLSX.read(input.register, { type: 'array' }), rws = rwb.Sheets[rwb.SheetNames[0]];
+    reg.rows.forEach((rw, k) => { if (!rw) return; rw.forEach((val, n) => { if (val == null || val === '') return; const c = rg.getCell(k + 1, n + 1);
+      c.value = (typeof val === 'string' && val.startsWith('=')) ? "'" + val : val; c.font = k <= reg.h ? RB : RF; if (typeof val === 'number' && k > reg.h) c.numFmt = '#,##0.00'; }); });
+    (rws['!merges'] || []).forEach(m => { try { rg.mergeCells(m.s.r + 1, m.s.c + 1, m.e.r + 1, m.e.c + 1); } catch (e) {} });
+    (rws['!cols'] || []).forEach((cw, n) => { if (cw && (cw.wch || cw.width)) rg.getColumn(n + 1).width = cw.wch || cw.width; });
+    regFirst = reg.h + 2; regLast = reg.rows.length;
+    supCol = colL(regHead.indexOf('Supplier') + 1);
+    tdsCol = colL(regHead.indexOf('Net TDS Amount') + 1);
+    rg.views = [{ state: 'frozen', ySplit: reg.h + 1 }]; rg.autoFilter = `A${reg.h + 1}:${colL(regHead.length)}${regLast}`;
+  } else { rg.getCell('A1').value = 'Add the TDS deduction report from your system to compare.'; }
+
+  // ---------------- Comparison ----------------
+  const grossOf = p => actList.filter(a => a.p === p).reduce((x, a) => x + a.gross, 0);
+  const sheetKeys = new Set(tlist.filter(p => !(info[p].code === 1031 && grossOf(p) < 5000000)));
+  const regAgg = {}, regCode = {};
+  if (reg) {
+    const si = regHead.indexOf('Supplier'), ni = regHead.indexOf('Net TDS Amount'), ci = regHead.indexOf('ETDS Section Code'), nat = regHead.indexOf('Nature');
+    for (const rw of reg.data) { const k = key(rw[si]); const o = regAgg[k] || (regAgg[k] = { name: String(rw[si]).trim(), sum: 0, code: new Set() }); o.sum += num(rw[ni]); if (rw[ci]) o.code.add(String(rw[ci])); else if (/Goods|194 Q/.test(String(rw[nat] || ''))) o.code.add('1031'); }
+  }
+  const ckeys = [...new Set([...sheetKeys, ...Object.keys(regAgg).filter(k => regAgg[k].sum)])].sort();
+  cm.getCell('A1').value = 'Comparison: TDS as per Sheet and as per TDS Register (' + pad(range.from.d) + '-' + pad(range.from.m) + '-' + range.from.y + ' to ' + pad(range.to.d) + '-' + pad(range.to.m) + '-' + range.to.y + ')'; cm.getCell('A1').font = { name: 'Arial', size: 12, bold: true };
+  cm.getCell('A2').value = 'Matched limit (Rs)'; cm.getCell('A2').font = { name: 'Arial', size: 10, bold: true }; v(cm.getCell('B2'), 10, null, BLUE);
+  cm.mergeCells('B3:C3'); cm.mergeCells('D3:E3');
+  [['B3', 'As per Sheet'], ['D3', 'As per TDS Register']].forEach(([a, t]) => { const c = cm.getCell(a); c.value = t; c.font = HDR; c.fill = fillH; c.alignment = { horizontal: 'center' }; });
+  const CH = [['Party Name', 50], ['Code', 8], ['TDS', 13], ['Code', 10], ['TDS', 13], ['Difference (Sheet - TDS Register)', 15], ['Status', 22], ['Reason', 70], ['Supplier Name in TDS Register', 45]];
+  CH.forEach(([h, w], n) => { const c = cm.getCell(4, n + 1); c.value = h; c.font = HDR; c.fill = fillH; c.alignment = { wrapText: true, vertical: 'middle', horizontal: 'center' }; cm.getColumn(n + 1).width = w; });
+  const NF0 = '#,##0;(#,##0);-';
+  let cr = 5;
+  for (const k of ckeys) {
+    const P = parties[k], Y = regAgg[k];
+    const name = P ? P.name : Y.name, sname = Y ? Y.name : name;
+    const row = cm.getRow(cr), c = n => row.getCell(n);
+    v(c(1), name); if (P && info[k] && info[k].code) v(c(2), info[k].code); if (Y && Y.code.size) v(c(4), [...Y.code].sort().join(', '));
+    f(c(3), `SUMIFS('Party Summary'!$N$2:$N$${sLast},'Party Summary'!$B$2:$B$${sLast},$A${cr})`, NF0);
+    f(c(5), reg ? `SUMIFS('TDS Register'!$${tdsCol}$${regFirst}:$${tdsCol}$${regLast},'TDS Register'!$${supCol}$${regFirst}:$${supCol}$${regLast},$I${cr})` : '0', NF0);
+    f(c(6), `C${cr}-E${cr}`, NF0);
+    f(c(7), `IF(ABS(F${cr})<=$B$2,"Matched",IF(E${cr}=0,"Only in Sheet",IF(C${cr}=0,"Only in TDS Register","Unmatched")))`);
+    const dflt = `IF(G${cr}="Only in Sheet","Sheet charges TDS; no TDS in TDS Register",IF(G${cr}="Only in TDS Register","TDS Register deducted; none in sheet - check section / opening balance","Sheet and TDS Register differ - verify"))`;
+    f(c(8), `IF(G${cr}="Matched","",${dflt})`); c(8).alignment = { wrapText: true, vertical: 'top' };
+    v(c(9), sname);
+    cr++;
+  }
+  const cEnd = cr - 1;
+  cm.getCell(cr, 1).value = 'TOTAL (filtered rows)'; cm.getCell(cr, 1).font = { name: 'Arial', size: 10, bold: true };
+  for (const [n, L] of [[3, 'C'], [5, 'E'], [6, 'F']]) { const c = cm.getCell(cr, n); c.value = { formula: `SUBTOTAL(9,${L}5:${L}${cEnd})` }; c.font = { name: 'Arial', size: 10, bold: true }; c.numFmt = NF0; }
+  cr += 2;
+  ['Status', 'Parties', 'Difference'].forEach((h, n) => { const c = cm.getCell(cr, n + 1); c.value = h; c.font = HDR; c.fill = fillH; });
+  for (const st of ['Matched', 'Unmatched', 'Only in Sheet', 'Only in TDS Register']) {
+    cr++; v(cm.getCell(cr, 1), st); f(cm.getCell(cr, 2), `COUNTIF($G$5:$G$${cEnd},A${cr})`); f(cm.getCell(cr, 3), `SUMIF($G$5:$G$${cEnd},A${cr},$F$5:$F$${cEnd})`, NF0);
+  }
+  cm.views = [{ state: 'frozen', xSplit: 1, ySplit: 4 }]; cm.autoFilter = `A4:I${cEnd}`;
+  cm.addConditionalFormatting({ ref: `G5:G${cEnd}`, rules: [{ type: 'expression', formulae: ['$G5<>"Matched"'], style: { fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: 'FFFCE4D6' } } } }] });
+
+  const buf = await wb.xlsx.writeBuffer();
+  return {
+    buffer: buf, company, range,
+    stats: { noTds: nlist.length, parties: plist.length, rows: last - 3, withSection: plist.filter(p => info[p].code).length, review: plist.filter(p => !info[p].code && info[p].sec === 'REVIEW').map(p => parties[p].name), registerRows: reg ? reg.data.length : 0 }
+  };
+}
+
+const api = { buildTds, key };
+if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TdsEngine = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+(function(){
+var SLOTS=[
+ {k:'tb',n:'Trial Balance',d:'Trial Balance - Group Wise With Sub Account Head export. Required.',re:/trial/i},
+ {k:'nonstores',n:'NonStores Purchase',d:'NonStores Purchase With BillingTerm export. Required.',re:/nonstore/i},
+ {k:'purchase',n:'Purchase Bill Summary',d:'Purchase Bill Summary export. Required.',re:/purchase_?\s*bill|bill_?\s*summary/i},
+ {k:'cash',n:'Cash / Bank Abstract',d:'CashBankAbstract export. Required.',re:/cash/i},
+ {k:'register',n:'TDS Deduction Report',d:'TDS Register from your system. Optional; needed for the Comparison.',re:/tds/i,opt:1}];
+var data={},rng=null,co='';var $=function(i){return document.getElementById(i)};
+var ICON='<svg viewBox="0 0 12 16"><path d="M0 0h8l4 4v12H0z"/></svg>';
+var M=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function abbr(c){c=String(c||'').toUpperCase();return /LIFESPACE/.test(c)?'NLS':/MICROMEGA/.test(c)?'MMP':/SPRING/.test(c)?'SPCT':(c.replace(/[^A-Z0-9 ]/g,'').trim()||'TDS')}
+function fileName(c,g){return abbr(c)+' TDS Sheet '+M[g.from.m-1]+(g.from.y!==g.to.y?' '+g.from.y:'')+'-'+M[g.to.m-1]+' '+g.to.y+'.xlsx'}
+function ready(){$('go').disabled=!(data.tb&&data.nonstores&&data.purchase&&data.cash)}
+var h='';SLOTS.forEach(function(s,i){h+='<div class="card"><div class="ch"><div class="num">'+(i+1)+'</div><div><h3>'+s.n+'</h3><p>'+s.d+'</p></div></div><div class="cb"><div class="pick"><button class="btn" data-k="'+s.k+'">'+ICON+'Choose .xlsx File</button><input type="file" accept=".xlsx,.xls" id="in_'+s.k+'" style="display:none"><span class="fn" id="fn_'+s.k+'">No file selected</span></div></div></div>'});
+$('slots').innerHTML=h;
+SLOTS.forEach(function(s){
+ document.querySelector('.btn[data-k="'+s.k+'"]').onclick=function(){$('in_'+s.k).click()};
+ $('in_'+s.k).onchange=function(e){var f=e.target.files[0];if(!f)return;var r=new FileReader();
+  r.onload=function(){data[s.k]=new Uint8Array(r.result);var el=$('fn_'+s.k);el.textContent=f.name+(s.re.test(f.name)?'':'  (check: this does not look like the '+s.n+' file)');el.className='fn '+(s.re.test(f.name)?'ok':'warn');
+   if(s.k==='tb'){try{var wb=XLSX.read(data.tb,{type:'array'});var rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:null});
+    var m=rows.map(function(x){return String(x[0]||'')}).filter(function(t){return /^Company\s*:/i.test(t)})[0];co=m?m.replace(/^Company\s*:\s*/i,''):'';$('fname').textContent=abbr(co)+' TDS Sheet.xlsx'}catch(err){}}
+   ready()};r.readAsArrayBuffer(f)}});
+function log(t,e){$('log').innerHTML=(e?'<span class="err">':'')+t.replace(/</g,'&lt;')+(e?'</span>':'')}
+$('go').onclick=function(){$('go').disabled=true;$('dl').innerHTML='';log('Working... this takes a few seconds.');
+ setTimeout(function(){TdsEngine.buildTds(data,{XLSX:window.XLSX,ExcelJS:window.ExcelJS},{}).then(function(r){
+  var blob=new Blob([r.buffer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  var nm=fileName(r.company,r.range);$('fname').textContent=nm;
+  var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=nm;a.textContent='Download '+nm;$('dl').appendChild(a);
+  var s=r.stats;log('Done: '+s.parties+' parties, '+s.rows+' rows in the TDS Sheet, '+s.withSection+' with a TDS section, '+s.noTds+' parties with no TDS left out, '+s.registerRows+' rows in the TDS Register.'+'\nOpen in Excel; it calculates on opening (press F9 if cells look empty).');
+  $('go').disabled=false;a.click()
+ }).catch(function(e){log('Error: '+(e&&e.message||e),1);ready()})},30)};
+ready();
+})();
+</script></body></html>
