@@ -434,7 +434,7 @@ async function handleFiles(fileList){
         if (rows.length === 0) continue;
         const id = sanitizeId('f-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8));
         const account = guessAccount(file.name);
-        const dates = rows.map(r => r.date).filter(Boolean).sort();
+        const dates = rows.map(r => r.date).filter(Boolean)   .sort((a, b) => normalizeDateForDedup(a).localeCompare(normalizeDateForDedup(b)));
         const entry = {
           id, account, bankLabel: sheetName, filename: file.name,
           rowCount: rows.length,
@@ -490,14 +490,16 @@ function runSearch(query){
   }
   // Remove duplicate entries: same account, instrument no., date, and amounts
   // (can happen when the same transaction appears in more than one uploaded ledger)
-  const seen = new Set();
-  const deduped = [];
-  for (const r of matches) {
-    const key = [normalize(r.account), normalize(r.instNo), normalizeDateForDedup(r.date), r.deposit || '', r.withdrawal || ''].join('|');
-    if (seen.has(key)) continue;
-    seen.add(key);
-    deduped.push(r);
-  }
+const seen = new Map();   // key -> fileId of first occurrence
+const deduped = [];
+for (const r of matches) {
+  const key = [normalize(r.account), normalize(r.instNo), normalizeDateForDedup(r.date), r.deposit || '', r.withdrawal || ''].join('|');
+  // skip only if the same transaction came from a DIFFERENT uploaded file (overlap);
+  // repeats inside the same file are genuine separate transactions
+  if (seen.has(key) && seen.get(key) !== r.fileId) continue;
+  if (!seen.has(key)) seen.set(key, r.fileId);
+  deduped.push(r);
+}
   const rows = deduped.sort((a, b) => normalizeDateForDedup(a.date).localeCompare(normalizeDateForDedup(b.date)));
   resultsEl.innerHTML = `<table class="txn-table">
     <thead><tr><th>Date</th><th>Account</th><th>Particulars</th><th>Inst No.</th><th class="num">Deposit</th><th class="num">Withdrawal</th><th></th></tr></thead>
