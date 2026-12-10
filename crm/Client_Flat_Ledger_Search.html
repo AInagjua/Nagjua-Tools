@@ -501,7 +501,7 @@ for (const r of matches) {
   const key = [normalize(r.account), normalize(r.instNo), normalizeDateForDedup(r.date), r.deposit || '', r.withdrawal || ''].join('|');
   // skip only if the same transaction came from a DIFFERENT uploaded file (overlap);
   // repeats inside the same file are genuine separate transactions
-  if (seen.has(key) && seen.get(key) !== r.fileId) continue;
+  if (seen.has(key)) continue;
   if (!seen.has(key)) seen.set(key, r.fileId);
   deduped.push(r);
 }
