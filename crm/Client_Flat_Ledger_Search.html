@@ -208,6 +208,7 @@ function correctionKey(r){
   return [normalize(r.account), normalize(r.instNo), normalizeDateForDedup(r.date), r.deposit || '', r.withdrawal || ''].join('|');
 }
 function rebuildCorrectionsMap(){
+  state.corrections.forEach(c => c.key = c.key.replace(/^shorline/, 'shoreline'));
   state.correctionsMap = new Map(state.corrections.map(c => [c.key, c.correctedParticulars]));
 }
 function displayParticulars(r){
@@ -272,7 +273,7 @@ function sanitizeId(s){
 async function init(){
   showLoading(true);
   const manifest = (await storageGet('manifest')) || [];
-  state.manifest = manifest;
+  manifest.forEach(m => m.account = m.account.replace(/shorline/i, 'Shoreline'));   state.manifest = manifest;
   state.allRows = [];
 
   // Read every account's file in parallel instead of one at a time —
@@ -473,9 +474,9 @@ function normalizeDateForDedup(s){
     const mon = months[m[2]] || '01';
     return `20${m[3]}-${mon}-${m[1].padStart(2,'0')}`;
   }
-  const d = new Date(s);
-  if (!isNaN(d.getTime())) return d.toISOString().slice(0,10);
-  return s;
+ function showDate(s){
+  const d = new Date(normalizeDateForDedup(s) + 'T00:00:00');
+  return isNaN(d) ? s : d.toLocaleDateString('en-GB', {day:'2-digit', month:'short', year:'2-digit'}).replace(/ /g, '-');
 }
 
 function runSearch(query){
@@ -508,7 +509,7 @@ for (const r of matches) {
         const shown = displayParticulars(r);
         const wasFixed = shown !== r.particulars;
         return `<tr>
-          <td>${escapeHtml(r.date)}</td>
+          <td>${escapeHtml(showDate(r.date))}</td>
           <td>${escapeHtml(r.account)}</td>
           <td>${escapeHtml(shown)}${wasFixed ? ` <span class="fixed-badge" title="Original bank text: ${escapeHtml(r.particulars)}">(corrected)</span>` : ''}</td>
           <td>${escapeHtml(r.instNo)}</td>
