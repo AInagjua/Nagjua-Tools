@@ -474,11 +474,15 @@ function normalizeDateForDedup(s){
     const mon = months[m[2]] || '01';
     return `20${m[3]}-${mon}-${m[1].padStart(2,'0')}`;
   }
- function showDate(s){
+  const d = new Date(s);
+  if (!isNaN(d.getTime())) return d.toISOString().slice(0,10);
+  return s;
+}
+
+function showDate(s){
   const d = new Date(normalizeDateForDedup(s) + 'T00:00:00');
   return isNaN(d) ? s : d.toLocaleDateString('en-GB', {day:'2-digit', month:'short', year:'2-digit'}).replace(/ /g, '-');
 }
-
 function runSearch(query){
   state.lastQuery = query;
   const resultsEl = document.getElementById('results');
