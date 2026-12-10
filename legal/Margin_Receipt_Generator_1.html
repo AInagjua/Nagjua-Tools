@@ -181,7 +181,7 @@
 
 <div class="wrap">
   <h1>Margin Receipt Generator</h1>
-  <div class="sub">Nagjua Group &mdash; Cash/Bank Receipt Voucher (MMP &amp; NLS)</div>
+  <div class="sub">Nagjua Group &mdash; Cash/Bank Receipt Voucher (MMP, NLS &amp; SPCT)</div>
 
   <div class="card">
     <h2>Ledger Upload</h2>
@@ -211,6 +211,7 @@
           <option value="ananta">Micromega - Nagjua Ananta</option>
           <option value="tg">Micromega - Tropical Green</option>
           <option value="nls">Nagjua Lifespaces</option>
+          <option value="spct">Spring City Developers</option>
         </select>
       </div>
       <div class="field">
@@ -490,6 +491,14 @@ const TEMPLATES = {
   }
 };
 
+// Spring City uses the Nagjua Lifespaces layout, with its own name and project line.
+TEMPLATES.spct = {
+  ...TEMPLATES.nls,
+  companyName: "SPRING CITY DEVELOPERS",
+  companyFontSize: 24, // longer name - 29pt would be clipped
+  projectPhrase: (flatNo, buildingName, projectName) => `Flat No. ${flatNo}, ${titleCasePhrase(projectName)}`,
+};
+
 async function buildReceipt({ templateKey, receiverPrefix, receiverName, projectText, date, transactions, paymentMode }) {
   const T = TEMPLATES[templateKey];
   const wb = new ExcelJS.Workbook();
@@ -534,7 +543,7 @@ async function buildReceipt({ templateKey, receiverPrefix, receiverName, project
   setCell("A1", "RECEIPT", { font: { name: "Arial", size: 18, bold: true }, align: { horizontal: "center" }, border: { top: MEDIUM, left: MEDIUM, right: MEDIUM } });
 
   ws.mergeCells("A2:E2"); ws.getRow(2).height = 45;
-  setCell("A2", T.companyName, { font: { name: "Arial Black", size: 29 }, align: { horizontal: "center" }, border: { left: MEDIUM, right: MEDIUM } });
+  setCell("A2", T.companyName, { font: { name: "Arial Black", size: T.companyFontSize || 29 }, align: { horizontal: "center" }, border: { left: MEDIUM, right: MEDIUM } });
 
   ws.mergeCells("A3:E3"); ws.getRow(3).height = 15;
   setCell("A3", "Reg. Off.: Nagjua 29/32, Garden City Samrvarni, Silvassa -396230. D&NH.(U.T).", { font: { name: "Arial", size: 11, bold: true }, align: { horizontal: "center", vertical: "middle", wrapText: true }, border: { left: MEDIUM, right: MEDIUM } });
@@ -716,7 +725,8 @@ async function extractLedgerLines(file) {
 function parseLedgerLines(lines) {
   const companyName = lines[0] || "";
   const entity = /NAGJUA LIFESPACES/i.test(companyName) ? "NLS" :
-                 /MICROMEGA PROJECTS/i.test(companyName) ? "MMP" : null;
+                 /MICROMEGA PROJECTS/i.test(companyName) ? "MMP" :
+                 /SPRING CITY DEVELOPERS/i.test(companyName) ? "SPCT" : null;
 
   let receiverFull = "";
   let projectName = "";
@@ -760,6 +770,7 @@ function parseLedgerLines(lines) {
   // MMP splits into "ananta" or "tg" based on project name keywords.
   let templateKey = null;
   if (entity === "NLS") templateKey = "nls";
+  else if (entity === "SPCT") templateKey = "spct";
   else if (entity === "MMP") {
     if (/ANANTA/i.test(projectName)) templateKey = "ananta";
     else if (/TROPICAL/i.test(projectName)) templateKey = "tg";
@@ -795,14 +806,17 @@ function parseLedgerLines(lines) {
     let amount = amtMatch ? parseFloat(amtMatch[1].replace(/,/g, '')) : null;
 
     const bankMatch = blockText.match(/Drawn On:\s*([A-Za-z0-9 .&\-]+?)(?:\s*BRS Date|$)/i);
-    const bank = bankMatch ? bankMatch[1].trim() : "";
+    let bank = bankMatch ? bankMatch[1].trim() : "";
+    // Spring City ledgers word it "Drawn on Bank: X Drawn on Branch: ..."
+    const spctBankMatch = blockText.match(/Drawn on Bank:\s*([A-Za-z0-9 .&\-]+?)\s*(?:Drawn on|BRS Date|$)/i);
+    if (spctBankMatch) bank = spctBankMatch[1].trim();
 
     let instrument = "";
     const chequeMatch = blockText.match(/Cheque No\.?:?\s*([A-Za-z0-9\/\-]+)/i);
     if (chequeMatch) {
       instrument = chequeMatch[1];
     } else {
-      const fallbackMatch = blockText.match(/(?:UTR No\.?|RTGS No\.?|NEFT No\.?|UPI No\.?|Transaction No\.?|Ref(?:erence)? No\.?|UPI Ref\.?)[:\s]*([A-Za-z0-9\/\-]+)/i);
+      const fallbackMatch = blockText.match(/(?:Net Banking No\.?|UTR No\.?|RTGS No\.?|NEFT No\.?|UPI No\.?|Transaction No\.?|Ref(?:erence)? No\.?|UPI Ref\.?)[:\s]*([A-Za-z0-9\/\-]+)/i);
       if (fallbackMatch) instrument = fallbackMatch[1];
       else warnings.push(`No instrument no. detected for the ${fmtDateSlash(parseDMY(entry.date))} entry — please fill in manually.`);
     }
@@ -815,11 +829,11 @@ function parseLedgerLines(lines) {
     transactions.push({ date: parseDMY(entry.date), bank, instrument, amount });
   }
 
-  if (!entity) warnings.push("Could not detect entity (MMP/NLS) from the ledger header — please select the template manually.");
+  if (!entity) warnings.push("Could not detect entity (MMP/NLS/SPCT) from the ledger header — please select the template manually.");
   if (entity === "MMP" && !templateKey) warnings.push("Detected Micromega Projects, but couldn't tell Ananta vs Tropical Green from the project name — please select the template manually.");
   if (!receiverName) warnings.push("Could not detect receiver name — please fill in manually.");
   if (!projectName) warnings.push("Could not detect project name — please fill in manually.");
-  if (!buildingName) warnings.push("Could not detect building name from the Property Details table — please add it to the Address field manually if needed.");
+  if (!buildingName && entity !== "SPCT") warnings.push("Could not detect building name from the Property Details table — please add it to the Address field manually if needed.");
   if (transactions.length === 0) warnings.push("No qualifying transactions found (Credit-side RECEIPT entries, excluding EMS/Gas/GST/Society Deposit/Stamp Duty).");
 
   // ---- Agreement Value inputs: Net Basic Cost + (TG only) clubhouse charge ----
