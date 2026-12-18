@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Investment Tool - Nagjua Group</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#0f172a;--gold:#b8860b;--bg:#f6f5f1;--line:#ddd9d0;--mut:#64748b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--navy);font:14px/1.45 'Source Sans 3','Source Sans Pro',system-ui,sans-serif}
+header{background:var(--navy);border-bottom:3px solid #d4a017;padding:14px 32px;display:flex;justify-content:space-between;align-items:center}
+.brand{font:700 21px 'Playfair Display',Georgia,serif;color:#fff}.brand span{color:#d4a017}
+.sub{color:#7db4f0;font-size:11px;letter-spacing:2px;font-weight:600}header a{color:#7db4f0;text-decoration:none;font-size:13px}
+main{padding:28px 16px}
+.card{max-width:496px;margin:0 auto 20px;background:#fff;border-radius:8px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.card.wide{max-width:1450px}
+.hd{background:var(--navy);color:#fff;display:flex;gap:14px;align-items:center;padding:18px 20px}
+.num{width:26px;height:26px;flex:none;border-radius:50%;background:var(--gold);color:var(--navy);font-weight:700;display:grid;place-items:center}
+h2{font:700 17px 'Playfair Display',Georgia,serif;margin:0}.hd p{margin:2px 0 0;font-size:12px;color:#cbd5e1}
+.bd{padding:20px}.mut{color:var(--mut)}.bad{color:#a12622}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+label.f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mut);flex:1 1 200px}
+input,select{font:inherit;color:var(--navy);background:#fff;border:1px solid var(--line);border-radius:4px;padding:7px;min-width:0}
+input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
+input[type=file]:focus-visible+label{outline:2px solid var(--gold);outline-offset:2px}
+button,.pick{font:700 13px 'Source Sans 3',system-ui,sans-serif;background:var(--navy);color:#fff;border:1px solid var(--navy);border-radius:4px;padding:10px 20px;cursor:pointer;display:inline-block}
+button:disabled{opacity:.4;cursor:default}
+.name{margin-left:12px;color:var(--mut);font-size:12px;word-break:break-all}
+.gap{margin-top:12px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;min-width:1400px;width:100%}
+th,td{border:1px solid var(--line);padding:3px;text-align:left;vertical-align:top}th{font-size:12px;background:#f1efe9}
+td input,td select{border:0;padding:4px;width:100%}
+.warn{background:#fff4d6;color:#8a5a00;border-radius:4px;padding:8px;margin-bottom:8px}
+.tot{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px;font-variant-numeric:tabular-nums}.tot b{display:block;font-size:17px}
+.card.mid{max-width:496px}.card.mid:has(#review:not([hidden])){max-width:1450px}
+.card.mid .form{max-width:456px}
+.old{margin-top:18px;border-top:1px dashed var(--line);padding-top:14px}.old .pick{margin-top:8px;background:#fff;color:var(--navy)}
+.del{padding:3px 10px;margin-top:4px;background:#fff;color:var(--navy);font-size:12px}
+figure{margin:0 0 14px}.ph{overflow:auto;max-height:320px;display:grid;place-items:center;border:1px solid var(--line)}.ph img{max-width:100%;max-height:310px;cursor:zoom-in}
+.card.mid:has(.big){max-width:1100px}.ph.big{max-height:80vh}.ph.big img{max-height:none;width:1000px;max-width:none;cursor:zoom-out}
+</style></head>
+<body><header><div><div class="brand">Nagjua <span>Group</span></div><div class="sub">INVESTMENT TOOL</div></div><a href="../index.html">&larr; All tools</a></header><main>
+<section class="card"><div class="hd"><span class="num">1</span><div><h2>Upload PDF / Photos</h2><p>PDF statements are read automatically. Photos are shown below for you to type from.</p></div></div><div class="bd"><input type="file" id="st" accept=".pdf,image/*" multiple><label class="pick" for="st">&#128196; Choose PDF / Photos</label><span class="name" id="stName">No file selected</span><div id="status" class="mut gap" role="status"></div></div></section>
+<section class="card mid"><div class="hd"><span class="num">2</span><div><h2>Write Investments</h2><p>Type an investment, then check every entry below.</p></div></div><div class="bd"><div id="thumbs"></div><div class="row form"><label class="f">Company<input id="m_company" list="l_company"></label><label class="f">Agent / Source<input id="m_agent" list="l_agent"></label><label class="f">Type (MF, Bond, Loan)<input id="m_product" list="l_product"></label><label class="f">Scheme / name<input id="m_scheme"></label><label class="f">Folio<input id="m_folio"></label><label class="f">Date<input id="m_date" type="date"></label><label class="f">Invested ₹<input id="m_invested" inputmode="decimal"></label><label class="f">Current value ₹ (blank = invested)<input id="m_current" inputmode="decimal"></label><button id="addM">Add</button></div><div id="msg" class="bad" role="alert"></div><datalist id="l_company"></datalist><datalist id="l_agent"></datalist><datalist id="l_product"></datalist><div id="review" class="gap" hidden><div id="warns"></div><div class="scroll"><table><thead><tr><th style="width:90px"></th><th style="width:170px">Company</th><th style="width:170px">Agent</th><th style="width:60px">Type</th><th style="width:250px">Scheme</th><th>Folio</th><th>Date</th><th>Invested ₹</th><th>Current ₹</th></tr></thead><tbody id="rv"></tbody></table></div></div></div></section>
+<section class="card"><div class="hd"><span class="num">3</span><div><h2>Download</h2><p>Excel with Summary, Company Wise, Agent Wise and All Holdings.</p></div></div><div class="bd"><div class="tot" id="tot"></div><div id="basis" class="mut"></div><div class="old"><b>New sheet</b><div class="gap"><button id="saveNew" disabled>Download new sheet</button></div></div><div class="old"><b>Add to my existing sheet</b><div class="gap"><input type="file" id="xl" accept=".xlsx"><label class="pick" for="xl">&#128196; Choose existing sheet</label><span class="name" id="xlName">No file selected</span><div id="xlInfo" class="mut gap"></div></div><div class="gap"><button id="saveOld" disabled>Add to existing sheet &amp; download</button></div></div><div id="saveMsg" class="mut gap" role="status"></div></div></section>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<script id="core">
+/* ---------- workbook logic ---------- */
+/* ExcelJS cannot open comments saved by some programs: take them out, then put them back */
+async function openWorkbook(buf){
+  const zip=await JSZip.loadAsync(buf),notes=[];
+  const book=await zip.file('xl/workbook.xml').async('string'),rels=await zip.file('xl/_rels/workbook.xml.rels').async('string');
+  const xml=t=>new DOMParser().parseFromString(t,'application/xml'),tags=(d,n)=>[...d.getElementsByTagName('*')].filter(e=>e.localName===n);
+  const target={};tags(xml(rels),'Relationship').forEach(r=>target[r.getAttribute('Id')]=r.getAttribute('Target').replace(/^\/?(xl\/)?/,'xl/'));
+  for(const sh of tags(xml(book),'sheet')){
+    const path=target[sh.getAttribute('r:id')],rp=path.replace(/([^/]+)$/,'_rels/$1.rels'),rf=zip.file(rp);if(!rf)continue;
+    const d=xml(await rf.async('string'));const c=tags(d,'Relationship').find(r=>/\/comments$/.test(r.getAttribute('Type'))&&/^\/xl\/comments\//.test(r.getAttribute('Target')));if(!c)continue;
+    for(const n of tags(xml(await zip.file(c.getAttribute('Target').slice(1)).async('string')),'comment'))notes.push([sh.getAttribute('name'),n.getAttribute('ref'),tags(n,'t').map(t=>t.textContent).join('')]);
+    tags(d,'Relationship').filter(r=>/\/(comments|vmlDrawing)$/.test(r.getAttribute('Type'))).forEach(r=>r.remove());
+    zip.file(rp,new XMLSerializer().serializeToString(d));
+    zip.file(path,(await zip.file(path).async('string')).replace(/<legacyDrawing [^>]*\/>/,''));
+  }
+  const wb=new ExcelJS.Workbook();await wb.xlsx.load(await zip.generateAsync({type:'arraybuffer'}));
+  notes.forEach(([s,ref,text])=>wb.getWorksheet(s).getCell(ref).note=text);
+  return wb;
+}
+const clone=o=>o==null?o:JSON.parse(JSON.stringify(o));
+const norm=s=>String(s??'').toLowerCase().replace(/[^a-z0-9]/g,'');
+const raw=v=>v&&typeof v==='object'&&!(v instanceof Date)?(v.richText?v.richText.map(t=>t.text).join(''):v.result??''):v;
+const num=v=>{if(v===null||v===undefined||v==='')return null;const n=typeof v==='number'?v:parseFloat(String(v).replace(/[,₹\s]/g,''));return isFinite(n)?n:null};
+const iso=v=>v instanceof Date?v.toISOString().slice(0,10):(v||'');
+function keep(cell){const v=cell.value;if(v&&typeof v==='object'&&(v.formula||v.sharedFormula))return{formula:cell.formula,result:v.result};return v}
+
+function readBook(wb){
+  const al=wb.getWorksheet('All Holdings');
+  if(!al||!wb.getWorksheet('Summary')||!wb.getWorksheet('Company Wise')||!wb.getWorksheet('Agent Wise'))throw new Error('This is not the investment workbook (Summary, Company Wise, Agent Wise and All Holdings are needed).');
+  let h=0;for(let r=1;r<=15;r++)if(al.getCell(r,1).value==='Company'){h=r;break}
+  if(!h)throw new Error('Header row not found on All Holdings.');
+  const recs=[];
+  for(let r=h+1;r<=al.rowCount;r++){
+    const c=i=>al.getCell(r,i);
+    if(!c(1).value||!c(2).value)continue;
+    recs.push({id:recs.length+1,company:raw(c(1).value),agent:raw(c(2).value),product:raw(c(3).value),
+      v:[4,5,6,7,8,9,10].map(i=>keep(c(i))),
+      scheme:String(raw(c(4).value)??''),folio:String(raw(c(5).value)??''),date:iso(raw(c(6).value)),
+      invested:num(raw(c(7).value)),current:num(raw(c(8).value))??num(raw(c(10).value)),
+      style:[1,2,3,4,5,6,7,8,9,10].map(i=>clone(c(i).style)),height:al.getRow(r).height});
+  }
+  return{wb,head:h,recs,def:{style:[1,2,3,4,5,6,7,8,9,10].map(i=>clone(al.getCell(h+1,i).style)),height:al.getRow(h+1).height}};
+}
+
+function findMatch(recs,x){
+  const f=norm(x.folio),words=s=>new Set(String(s).toLowerCase().replace(/-[a-z]{2}-[a-z]{2}\s*$/,'').replace(/e t f/g,'etf').replace(/fund of funds?/g,'fof').replace(/fund|plan|growth|option/g,' ').split(/[^a-z0-9]+/).filter(w=>w.length>1&&w!=='reg'));
+  let best=null,score=0;
+  for(const r of recs){
+    if(norm(r.company)!==norm(x.company))continue;
+    const a=words(r.scheme),b=words(x.scheme),n=[...a].filter(w=>b.has(w)).length,s=n/(a.size+b.size-n||1);
+    const same=f&&norm(r.folio)===f;
+    if(((same&&s>=.6)||(!f&&s>=.85))&&s>score){best=r;score=s}
+  }
+  return best;
+}
+
+/* apply checked rows to the record list */
+function merge(recs,rows,def){
+  let out=recs.map(r=>({...r}));const log=[];
+  for(const x of rows){
+    if(x.action==='skip')continue;
+    const i=out.findIndex(r=>r.id===x.matchId);
+    if(x.action==='remove'){if(i>=0){log.push(['Removed',out[i].company,out[i].scheme,out[i].folio,out[i].current]);out.splice(i,1)}continue}
+    const old=x.action==='update'&&i>=0?out[i]:null;
+    const inv=x.invested??(old?old.invested:null),cur=x.current??inv;
+    const rec={id:old?old.id:Math.max(0,...out.map(r=>r.id))+1,company:x.company,agent:x.agent,product:x.product||'MF',
+      scheme:x.scheme,folio:x.folio||'-',date:x.date,invested:inv,current:cur};
+    rec.v=[rec.scheme,rec.folio,rec.date?new Date(rec.date+'T00:00:00Z'):null,inv,inv===null?null:cur,inv===null?null:{gain:true},inv===null?cur:null];
+    const tpl=old||out[0]||def;rec.style=tpl.style;rec.height=tpl.height;
+    if(old)out[i]=rec;else out.push(rec);
+    log.push([old?'Updated':'Added',rec.company,rec.scheme,rec.folio,cur]);
+  }
+  return{recs:out,log};
+}
+
+const sum=(a,f)=>Math.round(a.reduce((t,r)=>t+(f(r)||0),0)*100)/100;
+const INV=r=>r.invested,CUR=r=>r.invested===null?0:r.current,OTH=r=>r.invested===null?r.current:0;
+const uniq=a=>[...new Set(a)];
+
+function writeBook(book,recs,log){
+  const{wb,head}=book;
+  const al=wb.getWorksheet('All Holdings'),first=head+1,last=head+recs.length;
+  const wipe=(ws,from,cols)=>{for(let r=from;r<=ws.rowCount;r++){for(let c=1;c<=cols;c++){const x=ws.getCell(r,c);x.value=null;x.style={}}ws.getRow(r).height=undefined}};
+  wipe(al,first,10);
+  recs.forEach((rec,i)=>{const r=first+i;rec.row=r;
+    [rec.company,rec.agent,rec.product,...rec.v].forEach((v,k)=>{const c=al.getCell(r,k+1);c.style=clone(rec.style[k])||{};
+      c.value=v&&v.gain?{formula:`H${r}-G${r}`,result:rec.current-rec.invested}:v});
+    if(rec.v[5]&&rec.v[5].formula)al.getCell(r,9).value={formula:`H${r}-G${r}`,result:rec.current-rec.invested};
+    al.getRow(r).height=rec.height});
+  al.autoFilter=`A${head}:J${last}`;
+  const tot={G:sum(recs,INV),H:sum(recs,CUR),I:sum(recs,r=>r.invested===null?0:r.current-r.invested),J:sum(recs,OTH)};
+  for(const L in tot)al.getCell(`${L}3`).value={formula:`SUBTOTAL(9,${L}${first}:${L}${last})`,result:tot[L]};
+  al.getCell('H4').value={formula:'H3+J3',result:tot.H+tot.J};
+
+  /* Summary */
+  const sm=wb.getWorksheet('Summary');
+  const find=(ws,col,t,from=1)=>{for(let r=from;r<=ws.rowCount;r++){const v=ws.getCell(r,col).value;if(typeof v==='string'&&(t instanceof RegExp?t.test(v):v===t))return r}return 0};
+  const styles=(ws,r)=>({s:[1,2,3,4,5,6,7,8].map(c=>clone(ws.getCell(r,c).style)),h:ws.getRow(r).height});
+  const apply=(ws,r,k)=>{k.s.forEach((s,i)=>ws.getCell(r,i+1).style=clone(s)||{});ws.getRow(r).height=k.h};
+  const hr=find(sm,1,'Company'),gt=find(sm,1,'Grand Total',hr);
+  const kh=styles(sm,hr),kd=styles(sm,hr+1),kt=styles(sm,gt);
+  const labels=(title,used)=>{const s=find(sm,1,title),e=find(sm,1,'Grand Total',s),old=[];for(let r=s+1;r<e;r++)old.push(sm.getCell(r,1).value);return uniq([...old,...used]).filter(Boolean)};
+  const blocks=[['Company','A',r=>r.company],['Agent / Source','B',r=>r.agent],['Product','C',r=>r.product]].map(([t,col,f])=>({t,col,f,keys:labels(t,recs.map(f))}));
+  wipe(sm,hr,8);let at=hr;
+  for(const b of blocks){
+    apply(sm,at,kh);[b.t,'Invested (₹)','Current Value (₹)','Gain / Loss (₹)','Absolute Return','Other Folios - Value only (₹)','Total Current Value (₹)','Share of Total'].forEach((v,i)=>sm.getCell(at,i+1).value=v);
+    const s=at+1,t=s+b.keys.length,all=sum(recs,CUR)+sum(recs,OTH);
+    [...b.keys,'Grand Total'].forEach((k,i)=>{const r=s+i,g=r===t,set=g?recs:recs.filter(x=>b.f(x)===k);apply(sm,r,g?kt:kd);sm.getCell(r,1).value=k;
+      const B=sum(set,INV),C=sum(set,CUR),F=sum(set,OTH);
+      for(const[c,L,src,val]of[[2,'B','G',B],[3,'C','H',C],[6,'F','J',F]])
+        sm.getCell(r,c).value={formula:g?`SUM(${L}${s}:${L}${t-1})`:`SUMIFS('All Holdings'!$${src}$${first}:$${src}$${last},'All Holdings'!$${b.col}$${first}:$${b.col}$${last},$A${r})`,result:val};
+      sm.getCell(r,4).value={formula:`C${r}-B${r}`,result:C-B};
+      sm.getCell(r,5).value={formula:`IF(B${r}=0,"-",D${r}/B${r})`,result:B?(C-B)/B:'-'};
+      sm.getCell(r,7).value={formula:`C${r}+F${r}`,result:C+F};
+      sm.getCell(r,8).value={formula:`G${r}/$G$${t}`,result:all?(C+F)/all:0};});
+    at=t+3;
+  }
+
+  /* Company Wise and Agent Wise */
+  for(const[name,field,other,col,label]of[['Company Wise','company','agent','B','Agent / Source'],['Agent Wise','agent','company','A','Company']]){
+    const ws=wb.getWorksheet(name),h=find(ws,2,'Scheme'),t=find(ws,1,/^Total - /,h);
+    if(!h||!t)throw new Error('Layout of '+name+' has changed.');
+    const k={title:styles(ws,h-1),head:styles(ws,h),data:styles(ws,h+1),total:styles(ws,t),incl:styles(ws,t+1)};
+    const old=[];for(let r=1;r<=ws.rowCount;r++)if(ws.getCell(r,2).value==='Scheme')old.push(raw(ws.getCell(r-1,1).value));
+    const groups=uniq([...old,...recs.map(r=>r[field])]).filter(g=>recs.some(r=>r[field]===g));
+    const order=uniq(recs.map(r=>r[other]));
+    Object.keys(ws._merges||{}).forEach(m=>ws.unMergeCells(m));
+    wipe(ws,h-1,8);let r=h-1;
+    for(const g of groups){
+      apply(ws,r,k.title);ws.getCell(r,1).value=g;r++;
+      apply(ws,r,k.head);[label,'Scheme','Folio','NAV Date','Invested (₹)','Current Value (₹)','Gain / Loss (₹)','Other Folios - Value only (₹)'].forEach((v,i)=>ws.getCell(r,i+1).value=v);r++;
+      const s=r,set=recs.filter(x=>x[field]===g).sort((a,b)=>order.indexOf(a[other])-order.indexOf(b[other]));
+      for(const x of set){apply(ws,r,k.data);const inv=x.invested;
+        const cells=[[col,x[other]],['D',x.scheme],['E',x.folio],['F',x.date?new Date(x.date+'T00:00:00Z'):null],['G',inv],['H',inv===null?null:x.current],['I',inv===null?null:x.current-inv],['J',inv===null?x.current:null]];
+        cells.forEach(([L,v],i)=>ws.getCell(r,i+1).value=v===null||v===''?null:{formula:`'All Holdings'!${L}${x.row}`,result:v});r++}
+      apply(ws,r,k.total);ws.getCell(r,1).value='Total - '+g;
+      const vals=[sum(set,INV),sum(set,CUR),sum(set,x=>x.invested===null?0:x.current-x.invested),sum(set,OTH)];
+      ['E','F','G','H'].forEach((L,i)=>ws.getCell(r,5+i).value={formula:`SUM(${L}${s}:${L}${r-1})`,result:vals[i]});
+      apply(ws,r+1,k.incl);ws.getCell(r+1,1).value='Total current value incl. other folios';ws.getCell(r+1,6).value={formula:`F${r}+H${r}`,result:vals[1]+vals[3]};
+      r+=3;
+    }
+  }
+
+  let lg=wb.getWorksheet('Upload Log');
+  if(!lg){lg=wb.addWorksheet('Upload Log');lg.addRow(['Saved on','Action','Company','Scheme','Folio','Value (₹)']).font={bold:true};[18,10,26,60,18,18].forEach((w,i)=>lg.getColumn(i+1).width=w)}
+  lg.state='hidden';
+  const now=new Date().toLocaleString('en-IN');log.forEach(l=>lg.addRow([now,...l]));
+  wb.calcProperties.fullCalcOnLoad=true;
+}
+/* ---------- built-in statement readers ---------- */
+const MONTHS={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
+const amt=s=>/^-?[\d,]+(\.\d+)?$/.test(s.trim())?num(s):null;
+const ymd=(d,m,y)=>`${y<100?2000+y:y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+const wordDate=s=>{const m=String(s).match(/(\d{1,2}) ([A-Za-z]{3})[a-z]* (\d{2,4})/);return m?ymd(+m[1],MONTHS[m[2].toLowerCase()],+m[3]):''};
+const lineText=r=>r.map(c=>c.s).join(' ');
+function toRows(items){const rows=[];for(const i of items){if(!i.str.trim())continue;const y=i.transform[5];let r=rows.find(r=>Math.abs(r.y-y)<2.5);if(!r)rows.push(r={y,c:[]});r.c.push({x:i.transform[4],s:i.str})}
+  return rows.sort((a,b)=>b.y-a.y).map(r=>r.c.sort((a,b)=>a.x-b.x))}
+const holding=o=>({company:'',agent:'',product:'MF',scheme:'',folio:'',date:'',invested:null,current:null,...o});
+
+const title=s=>String(s||'').replace(/[\uE000-\uF8FF]/g,'').trim().replace(/[A-Za-z]+/g,w=>w===w.toUpperCase()&&w.length>3?w[0]+w.slice(1).toLowerCase():w[0].toUpperCase()+w.slice(1));
+const agentName=(firm,person)=>title(firm)+(person?` (${title(person)})`:'');
+function prudent(pages){
+  const all=pages.flat(),side=r=>r.filter(c=>c.x>=540).map(c=>c.s.trim()).join(' ').trim();
+  const at=all.findIndex(r=>/Relationship Manager/i.test(lineText(r))),near=at<0?[]:all.slice(at+1,at+8).map(side).filter(Boolean);
+  const agent=agentName(near.find(t=>/Advisory|Services|Ltd|LLP/i.test(t))||'Prudent',near.find(t=>!/@|\d|Advisory|Services|Distributor/i.test(t)));
+  const out=[],totals=[];let company='',h=null,last='';
+  for(const r of all){const t=lineText(r);
+    if(/^Tran Date/.test(t))company=last;
+    const m=t.match(/^(.*?) # ISIN:.*?# Folio:\s*(\S+)\s*# NAV Date:\s*(\d{1,2} \w{3} \d{2,4})/);
+    if(m)h=holding({company,agent,scheme:m[1].trim(),folio:m[2],date:wordDate(m[3])});
+    const tot=/^(Grand )?Total\b/.test(t)&&r.length>8;
+    if(tot){const inv=amt(r[1].s),c=r.find(c=>c.x>440&&c.x<505),cur=c?amt(c.s):null;
+      if(/^Grand/.test(t))totals.push({company,invested:inv,current:cur});
+      else if(h){out.push({...h,invested:inv,current:cur});h=null}}
+    last=t}
+  return{holdings:out,totals};
+}
+
+function akta(pages){
+  const all=pages.flat(),text=all.map(lineText).join('\n');
+  const rm=(text.match(/Relationship Executive[\s:]*([A-Z][A-Z ]+)/)||[])[1];
+  const agent=agentName((text.match(/[A-Z]+ WEALTH/)||['Akta Wealth'])[0],rm);
+  const till=text.match(/till (\d\d)-(\d\d)-(\d{4})/),date=till?ymd(+till[1],+till[2],+till[3]):'';
+  const out=[],totals=[];
+  for(const p of pages){
+    if(!p.some(r=>/Scheme with Folio/.test(lineText(r))))continue;
+    let company='',pre=[],open=null;
+    for(const r of p){const t=lineText(r);
+      const m=t.match(/^(.*?) \(PAN\s*:/);if(m){company=m[1];pre=[];open=null;continue}
+      const tm=t.match(/^(.*?) Total\s*:/);
+      if(tm){if(tm[1]===company){const v=r.slice(1).map(c=>amt(c.s));totals.push({company,invested:v[2],current:v[3]})}pre=[];open=null;continue}
+      if(/^(Equity|Debt|Hybrid|Commodity|Other|Solution|International)\b.*:/.test(t)){pre=[];open=null;continue}
+      const left=r.filter(c=>c.x<200).map(c=>c.s).join(' ').trim(),right=r.filter(c=>c.x>=200);
+      const nums=r.filter(c=>c.x>=300&&amt(c.s)!==null);
+      if(nums.length>=8&&/\d\d-\d\d-\d{4}/.test(t)){
+        const h=holding({company,agent,date,invested:amt(nums[2].s),current:amt(nums[3].s)});
+        h.name=[...pre,left.replace(/\s*\d\d-\d\d-\d{4}\s*$/,'')].join(' ').trim();pre=[];out.push(h);open=/\[[^\]]+\]/.test(h.name)?null:h}
+      else if(left&&right.length===0){
+        if(open){open.name+=' '+left;if(/\]/.test(left))open=null}else pre.push(left)}
+    }
+  }
+  for(const h of out){const m=h.name.match(/^(.*?)\s*\[([^\]]+)\]/);h.scheme=(m?m[1]:h.name).trim();h.folio=m?m[2].trim():'';delete h.name}
+  return{holdings:out,totals};
+}
+
+function altis(pages){
+  const flat=pages.flat(),at=flat.findIndex(r=>/YOUR RELATIONSHIP MANAGER/i.test(lineText(r)));
+  const rm=at<0?'':flat.slice(at+1,at+4).flatMap(r=>r.filter(c=>c.x>=590)).map(c=>c.s.trim()).find(t=>/^[A-Za-z]+( [A-Za-z]+)+$/.test(t));
+  const agent=agentName((flat.map(lineText).join('\n').match(/[A-Z]+ FINANCIAL PARTNERS/)||['Altis'])[0],rm),other='Agent not given';
+  const all=pages.flat().map(lineText).join('\n'),date=wordDate((all.match(/NAV date\s+(\d{1,2} \w+ \d{4})/)||[])[1]);
+  const out=[],totals=[],extra=[];
+  let company='',product='';
+  for(const p of pages){
+    const head=p.slice(0,3).map(lineText);
+    const pi=head.findIndex(t=>/PRODUCT TO SECURITY ANALYSIS/.test(t));
+    if(pi>=0)company=head[pi+1];
+    else if(!/^SECURITY NAME/.test(head[0]))company='';
+    if(!company)continue;
+    let pre='',open=null;
+    for(const r of p){const t=lineText(r);
+      const sec=t.match(/^(AIF|PMS|MF) - [A-Z]+$/);if(sec){product=sec[1];pre='';open=null;continue}
+      const tt=t.match(/^TOTAL — (.*?) [\d,]+ /);
+      if(tt){const v=r.slice(1).map(c=>amt(c.s));totals.push({company,invested:v[0],current:v[1]});company='';break}
+      const cost=r.find(c=>c.x>=475&&c.x<538&&amt(c.s)!==null),mv=r.find(c=>c.x>=538&&c.x<620&&amt(c.s)!==null);
+      if(/^(Sub Total|Total|SECURITY|DAYS|Report as)/i.test(t)){pre='';open=null;continue}
+      if(cost&&mv&&/%/.test(t)&&!r.some(c=>c.s.trim()==='-'&&c.x>150&&c.x<470)){
+        const first=r[0].x<100?r[0].s:'',folio=product==='MF'?(r.find(c=>c.x>=195&&c.x<255)||{}).s||'':'';
+        const h=holding({company,agent,product:product||'MF',folio,date,invested:amt(cost.s),current:amt(mv.s)});
+        h.scheme=first||pre;out.push(h);open=first?null:h;pre=''}
+      else if(r.length===1&&r[0].x<100){
+        const s=r[0].s.trim();
+        if(open){open.scheme+=(open.scheme.endsWith('-')?'':' ')+s;open=null}
+        else if(/[a-z]/.test(s))pre=s;else pre=''}
+    }
+  }
+  /* other folios, value only */
+  let co='';
+  const key=(c,f,s)=>norm(c)+'|'+norm(f)+'|'+norm(s).slice(0,8);
+  const seen=new Set(out.map(h=>key(h.company,h.folio,h.scheme)));
+  for(const p of pages){
+    if(!p.slice(0,3).some(r=>/ELIGIBLE FOR REDEMPTION|^FUND NAME.*FOLIO NO.*TOTAL UNITS/.test(lineText(r))))continue;
+    let pre='',open=null;
+    for(const r of p){const t=lineText(r).trim();
+      if(/^(FUND NAME|VALUE|Total |ELIGIBLE|Report as)/.test(t)){pre='';open=null;continue}
+      const cells=r.filter(c=>c.x<660);
+      const folio=cells.find(c=>c.x>=180&&c.x<250),val=cells.find(c=>c.x>=330&&c.x<395&&amt(c.s)!==null);
+      if(folio&&val&&/^\d[\d\/]+$/.test(folio.s.trim())){const first=cells[0].x<100?cells[0].s:'';
+        const h=holding({company:co,agent:other,folio:folio.s.trim(),date,current:amt(val.s)});
+        h.scheme=first||pre;extra.push(h);open=first?null:h;pre=''}
+      else if(cells.length===1&&cells[0].x<100){const s=cells[0].s.trim();
+        if(s===s.toUpperCase()){co=s;pre=''}else if(open){open.scheme+=' '+s;open=null}else pre=s}
+    }
+  }
+  const others=extra.filter(h=>!seen.has(key(h.company,h.folio,h.scheme)));
+  return{holdings:out,totals,others};
+}
+
+function parseStatement(pages){
+  const t=pages.flat().map(lineText).join('\n');
+  if(/ALTIS FINANCIAL/i.test(t))return{type:'Altis',...altis(pages)};
+  if(/AKTA WEALTH/i.test(t))return{type:'Akta Wealth',...akta(pages)};
+  if(/Prudent/i.test(t)&&/Valuation Report/i.test(t))return{type:'Prudent',...prudent(pages)};
+  return null;
+}
+
+/* empty workbook, used when no old Excel is added */
+function blankWorkbook(){
+  const wb=new ExcelJS.Workbook(),line={style:'thin',color:{argb:'FF999999'}},border={top:line,left:line,bottom:line,right:line};
+  const num='[>=10000000]##\\,##\\,##\\,##0.00;[>=100000]##\\,##\\,##0.00;##,##0.00';
+  const st=(o={})=>({font:{name:'Arial',size:10,bold:!!o.bold},border,alignment:{vertical:'middle',wrapText:true},...(o.fill?{fill:{type:'pattern',pattern:'solid',fgColor:{argb:o.fill}}}:{}),...(o.fmt?{numFmt:o.fmt}:{})});
+  const HEAD='FFDDD9C4',TOT='FFDCE6F1';
+  const row=(ws,r,fmts,o={})=>fmts.forEach((f,i)=>{ws.getCell(r,i+1).style=st({...o,fmt:f})});
+  const sheet=(name,widths,title)=>{const ws=wb.addWorksheet(name,{pageSetup:{orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,paperSize:9}});
+    widths.forEach((w,i)=>ws.getColumn(i+1).width=w);ws.getCell('A1').value=title;ws.getCell('A1').font={name:'Arial',size:14,bold:true};return ws};
+
+  const sm=sheet('Summary',[40,18,18,17,12,20,19,11],'Investment Summary');
+  ['Company','Agent / Source','Product'].forEach((t,i)=>{const h=4+i*5;row(sm,h,Array(8).fill(),{bold:true,fill:HEAD});sm.getCell(h,1).value=t;
+    row(sm,h+1,[null,num,num,num,'0.00%',num,num,'0.00%']);row(sm,h+2,[null,num,num,num,'0.00%',num,num,'0.00%'],{bold:true,fill:TOT});sm.getCell(h+2,1).value='Grand Total'});
+
+  for(const[name,first]of[['Company Wise','Agent / Source'],['Agent Wise','Company']]){
+    const ws=sheet(name,[36,52,18,12,17,17,15,17],name+' Investments');
+    ws.getCell('A3').font={name:'Arial',size:11,bold:true};
+    row(ws,4,Array(8).fill(),{bold:true,fill:HEAD});ws.getCell('A4').value=first;ws.getCell('B4').value='Scheme';
+    row(ws,5,[null,null,null,'dd-mm-yyyy',num,num,num,num]);
+    row(ws,6,[null,null,null,null,num,num,num,num],{bold:true,fill:TOT});ws.getCell('A6').value='Total - ';
+    row(ws,7,[null,null,null,null,null,num,null,null],{bold:true});}
+
+  const al=sheet('All Holdings',[24,34,9,52,18,12,18,18,16,18],'All Holdings');
+  al.getCell('A3').value='Total';row(al,3,[null,null,null,null,null,null,num,num,num,num],{bold:true,fill:TOT});
+  al.getCell('A4').value='Total current value incl. other folios';al.getCell('A4').font={name:'Arial',bold:true};al.getCell('H4').style=st({bold:true,fmt:num});
+  row(al,5,Array(10).fill(),{bold:true,fill:HEAD});
+  ['Company','Agent / Source','Product','Scheme','Folio','NAV Date','Invested (₹)','Current Value (₹)','Gain / Loss (₹)','Other Folios - Value only (₹)'].forEach((v,i)=>al.getCell(5,i+1).value=v);
+  row(al,6,[null,null,null,null,null,'dd-mm-yyyy',num,num,num,num]);
+  al.views=[{state:'frozen',ySplit:5}];
+  return wb;
+}
+</script>
+<script>
+/* ---------- page ---------- */
+const $=id=>document.getElementById(id);
+let book=null,buffer=null,fileName='Investments.xlsx',rows=[],totals=[],photos=[];
+const inr=n=>n===null?'':Number(n).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+const el=(t,a={},...k)=>{const e=Object.assign(document.createElement(t),a);e.append(...k);return e};
+const say=(t,bad)=>{$('status').textContent=t;$('status').className=(bad?'bad':'mut')+' gap'};
+const fresh=async()=>readBook(buffer?await openWorkbook(buffer.slice(0)):blankWorkbook());
+const word=s=>norm(String(s).split(/[\s(]+/)[0]);
+
+/* match against the old Excel first, then remove repeats between statements */
+function resolve(list=rows,base=book.recs){
+  for(const x of list){if(x.user)continue;delete x.note;
+    const m=findMatch(base,x);x.matchId=m?m.id:null;x.action='';
+    if(!m)continue;
+    if(x.current===0){if(x.valueOnly||m.current===0)x.action='skip';else x.action='remove'}
+    else if(x.valueOnly&&m.invested!==null){x.action='skip';x.note='Already held with cost in your Excel'}
+    else if(x.date&&m.date&&x.date<m.date){x.action='skip';x.note='Older than the entry in your Excel'}
+    else if(m.date===x.date&&m.current!==null&&x.current!==null&&Math.abs(m.current-x.current)<1&&m.agent===x.agent){x.action='skip';x.note='Already in your Excel'}
+    else x.action='update'}
+  const kept=list.filter(x=>x.user&&x.action!=='skip');
+  const order=list.filter(x=>!x.user&&!x.matchId).sort((a,b)=>(b.date||'9').localeCompare(a.date||'9')||(b.invested!==null)-(a.invested!==null));
+  for(const x of order){
+    const m=findMatch(kept.filter(k=>k.file!==x.file||x.file==='typed'),x);
+    if(m){x.action='skip';x.note='Repeated in another entry'}
+    else{kept.push(x);
+      if(x.current===0){x.action='skip';x.note='Fully redeemed'}
+      else if(x.valueOnly){x.action='skip';x.note='Listed without cost, so not counted. Choose "Add" if no other statement or entry covers it.'}
+      else x.action='new'}}
+}
+
+function forNew(){const list=rows.map(x=>({...x}));resolve(list,[]);return list}
+const incomplete=list=>list.filter(x=>(x.action==='new'||x.action==='update')&&(!x.company||!x.agent||!x.scheme||(x.invested===null&&x.current===null)));
+
+function draw(){
+  const tb=$('rv');tb.replaceChildren();
+  $('review').hidden=!rows.some(x=>x.action!=='skip');
+  rows.forEach((x,i)=>{
+    if(x.action==='skip')return;
+    const del=el('button',{type:'button',className:'del',textContent:'Delete'});del.onclick=()=>{rows.splice(i,1);resolve();draw()};
+    const td=el('td',{},del);
+    const tr=el('tr',{},td);
+    for(const[k,type,list]of[['company','text','l_company'],['agent','text','l_agent'],['product','text','l_product'],['scheme','text'],['folio','text'],['date','date'],['invested','text'],['current','text']]){
+      const inp=el('input',{type,value:x[k]??'',title:String(x[k]??'')});if(list)inp.setAttribute('list',list);
+      inp.setAttribute('aria-label',k+' row '+(i+1));
+      inp.onchange=()=>{x[k]=k==='invested'||k==='current'?num(inp.value):inp.value.trim();x.user=false;resolve();draw()};
+      tr.append(el('td',{},inp))}
+    tb.append(tr)});
+  for(const k of['company','agent','product'])$('l_'+k).replaceChildren(...uniq([...book.recs,...rows].map(r=>r[k]).filter(Boolean)).map(v=>el('option',{value:v})));
+  const w=$('warns');w.replaceChildren();
+  for(const t of totals){const set=rows.filter(r=>r.file===t.file&&(!t.company||norm(r.company)===norm(t.company)));
+    for(const k of['invested','current']){if(t[k]==null)continue;const s=sum(set,r=>r[k]);
+      if(set.length&&Math.abs(s-t[k])>Math.max(5,set.length))w.append(el('div',{className:'warn',textContent:`${t.file}: ${t.company} rows add up to ₹${inr(s)} ${k}, but the statement total is ₹${inr(t[k])}.`}))}}
+  const left=rows.filter(x=>x.valueOnly&&x.action==='skip'&&!x.matchId&&/^Listed/.test(x.note||'')).length;
+  if(left)w.append(el('div',{className:'warn',textContent:`${left} fund(s) are listed without cost and are not counted. Choose "Add" on the ones you want.`}));
+  const bad=incomplete(rows);
+  if(bad.length)w.append(el('div',{className:'warn',textContent:`${bad.length} row(s) need company, agent, scheme and an amount.`}));
+  const nl=forNew(),made=merge([],nl,readBook(blankWorkbook()).def).recs;
+  const m=buffer?merge(book.recs,rows,book.def).recs:made,t=$('tot');t.replaceChildren();
+  for(const[n,fn]of[['Invested',INV],['Current value',CUR],['Other folios',OTH],['Current incl. other folios',r=>r.current]])
+    t.append(el('div',{},el('span',{className:'mut',textContent:n}),el('b',{textContent:'₹'+inr(sum(m,fn))})));
+  $('basis').textContent=buffer?`Totals after adding to ${fileName}.`:'Totals of your new entries.';
+  $('saveNew').disabled=incomplete(nl).length>0||!made.length;
+  $('saveOld').disabled=!buffer||bad.length>0||!rows.some(x=>x.action!=='skip');
+}
+
+async function pdfPages(f){
+  const task=pdfjsLib.getDocument({data:await f.arrayBuffer()});
+  task.onPassword=(give,why)=>{const pw=window.prompt(`${f.name} is password protected.${why===2?' Wrong password, try again.':''}`);if(pw===null)task.destroy();else give(pw)};
+  const doc=await task.promise,pages=[];
+  for(let p=1;p<=doc.numPages;p++)pages.push(toRows((await (await doc.getPage(p)).getTextContent()).items));
+  return pages}
+
+function addStatement(found,file){
+  const tags=[file,file+' (other folios)'];rows=rows.filter(r=>!tags.includes(r.file));totals=totals.filter(t=>t.file!==file);
+  const names=uniq([...book.recs,...rows].map(r=>r.company));
+  const put=(h,tag,valueOnly)=>{const x={...h,company:names.find(c=>norm(c)===norm(h.company))||title(h.company),file:tag,valueOnly,matchId:null,action:''};
+    const m=findMatch(book.recs,x);if(m&&word(m.agent)===word(x.agent))x.agent=m.agent;
+    rows.push(x)};
+  found.holdings.forEach(h=>put(h,tags[0],false));(found.others||[]).forEach(h=>put(h,tags[1],true));
+  totals.push(...found.totals.map(t=>({...t,file})));
+}
+
+function showPhotos(){
+  $('thumbs').replaceChildren(...photos.map(o=>{
+    const img=el('img',{src:o.url,alt:o.name,title:'Click to enlarge'});img.style.transform=`rotate(${o.turn}deg)`;
+    const box=el('div',{className:'ph'+(o.big?' big':'')},img);img.onclick=()=>{o.big=!o.big;showPhotos()};
+    const rot=el('button',{type:'button',className:'del',textContent:'Rotate'});rot.onclick=()=>{o.turn=(o.turn+90)%360;showPhotos()};
+    return el('figure',{},box,el('figcaption',{className:'mut'},o.name+' ',rot))}));
+}
+
+$('st').onchange=async e=>{const files=[...e.target.files],done=[],failed=[];
+  for(const f of files){
+    if(f.type.startsWith('image/')){if(!photos.some(o=>o.name===f.name))photos.push({name:f.name,url:URL.createObjectURL(f),turn:0});done.push(`${f.name}: photo shown in section 2`);continue}
+    say(`Reading ${f.name}…`);
+    try{const found=parseStatement(await pdfPages(f));
+      if(!found||!found.holdings.length)throw new Error('This layout is not recognised. Please write the entries.');
+      addStatement(found,f.name);done.push(`${f.name}: ${found.holdings.length+(found.others||[]).length} entries read`);
+    }catch(err){failed.push(`${f.name}: ${err.message||'Could not be opened.'}`)}}
+  e.target.value='';say([...done,...failed].join(' | '),failed.length>0);showPhotos();resolve();draw()};
+
+$('xl').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+  try{const data=await f.arrayBuffer(),b=readBook(await openWorkbook(data.slice(0)));buffer=data;book=b;fileName=f.name.replace(/ \(\d+\)(?=\.xlsx$)/,'');
+    $('xlInfo').textContent=`Loaded ${b.recs.length} holdings.`;rows.forEach(x=>x.user=false);
+  }catch(err){$('xlInfo').textContent=err.message}
+  resolve();draw()};
+
+$('addM').onclick=()=>{const g=k=>$('m_'+k).value.trim();
+  if(!g('company')||!g('agent')||!g('scheme')||(num(g('invested'))===null&&num(g('current'))===null)){$('msg').textContent='Fill company, agent, scheme and an amount.';return}
+  $('msg').textContent='';
+  rows.push({company:g('company'),agent:g('agent'),product:g('product')||'MF',scheme:g('scheme'),folio:g('folio'),date:g('date'),invested:num(g('invested')),current:num(g('current'))??num(g('invested')),file:'typed',matchId:null,action:''});
+  ['scheme','folio','invested','current'].forEach(k=>$('m_'+k).value='');resolve();draw()};
+
+async function save(existing){
+  $('saveMsg').textContent='Preparing…';
+  try{const b=readBook(existing?await openWorkbook(buffer.slice(0)):blankWorkbook());
+    const{recs,log}=merge(b.recs,existing?rows:forNew(),b.def);writeBook(b,recs,log);
+    const out=await b.wb.xlsx.writeBuffer(),name=existing?fileName:`Investments_${new Date().toLocaleDateString('en-CA')}.xlsx`;
+    const url=URL.createObjectURL(new Blob([out],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+    el('a',{href:url,download:name}).click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+    if(existing){buffer=out;book=readBook(await openWorkbook(out.slice(0)));rows=[];totals=[]}
+    $('saveMsg').textContent=`Downloaded ${name}.`;
+  }catch(err){$('saveMsg').textContent=err.message||'Could not save.'}
+  draw()}
+$('saveNew').onclick=()=>save(false);
+$('saveOld').onclick=()=>save(true);
+
+for(const i of['xl','st'])$(i).addEventListener('change',e=>{const n=[...e.target.files].map(f=>f.name);if(n.length)$(i+'Name').textContent=n.join(', ')},true);
+book=readBook(blankWorkbook());draw();
+</script>
+</body></html>
