@@ -35,8 +35,30 @@ td input,td select{border:0;padding:4px;width:100%}
 .del{padding:3px 10px;margin-top:4px;background:#fff;color:var(--navy);font-size:12px}
 figure{margin:0 0 14px}.ph{overflow:auto;max-height:320px;display:grid;place-items:center;border:1px solid var(--line)}.ph img{max-width:100%;max-height:310px;cursor:zoom-in}
 .card.mid:has(.big){max-width:1100px}.ph.big{max-height:80vh}.ph.big img{max-height:none;width:1000px;max-width:none;cursor:zoom-out}
+body:not(.authed) header, body:not(.authed) main { display: none; }
+.login-overlay { position: fixed; inset: 0; background: linear-gradient(160deg, #0b1220 0%, #0f172a 100%); display: flex; align-items: center; justify-content: center; z-index: 9999; }
+.login-box { background: #fff; border-radius: 16px; padding: 36px 32px; width: 100%; max-width: 360px; box-shadow: 0 20px 60px rgba(0,0,0,.4); }
+.login-box h2 { margin: 0 0 6px; text-align: center; font-size: 1.25rem; color: #0f172a; }
+.login-box p { margin: 0 0 22px; color: #64748b; font-size: .86rem; text-align: center; }
+.login-box input { width: 100%; padding: 11px 13px; margin-bottom: 12px; border: 1.5px solid #ddd9d0; border-radius: 8px; font: inherit; }
+.login-box input:focus { outline: none; border-color: #b8860b; }
+.login-box button { width: 100%; margin-top: 4px; }
+.login-error { color: #a12622; font-size: .8rem; margin: -6px 0 12px; display: none; text-align: center; }
+.logout-btn { position: fixed; bottom: 16px; right: 20px; z-index: 100; padding: 8px 16px; font-size: .8rem; }
 </style></head>
-<body><header><div><div class="brand">Nagjua <span>Group</span></div><div class="sub">INVESTMENT TOOL</div></div><a href="../index.html">&larr; All tools</a></header><main>
+<body>
+<div id="loginOverlay" class="login-overlay">
+  <div class="login-box">
+    <h2>Investment Tool</h2>
+    <p>Sign in to use the investment tool.</p>
+    <div id="loginError" class="login-error"></div>
+    <input type="email" id="loginEmail" placeholder="Email" autocomplete="username" />
+    <input type="password" id="loginPassword" placeholder="Password" autocomplete="current-password" />
+    <button id="loginBtn">Sign In</button>
+  </div>
+</div>
+<button id="logoutBtn" class="logout-btn" style="display:none;">Sign out</button>
+<header><div><div class="brand">Nagjua <span>Group</span></div><div class="sub">INVESTMENT TOOL</div></div><a href="../index.html">&larr; All tools</a></header><main>
 <section class="card"><div class="hd"><span class="num">1</span><div><h2>Upload PDF / Photos</h2><p>PDF statements are read automatically. Photos are shown below for you to type from.</p></div></div><div class="bd"><input type="file" id="st" accept=".pdf,image/*" multiple><label class="pick" for="st">&#128196; Choose PDF / Photos</label><span class="name" id="stName">No file selected</span><div id="status" class="mut gap" role="status"></div></div></section>
 <section class="card mid"><div class="hd"><span class="num">2</span><div><h2>Write Investments</h2><p>Type an investment, then check every entry below.</p></div></div><div class="bd"><div id="thumbs"></div><div class="row form"><label class="f">Company<input id="m_company" list="l_company"></label><label class="f">Agent / Source<input id="m_agent" list="l_agent"></label><label class="f">Type (MF, Bond, Loan)<input id="m_product" list="l_product"></label><label class="f">Scheme / name<input id="m_scheme"></label><label class="f">Folio<input id="m_folio"></label><label class="f">Date<input id="m_date" type="date"></label><label class="f">Invested ₹<input id="m_invested" inputmode="decimal"></label><label class="f">Current value ₹ (blank = invested)<input id="m_current" inputmode="decimal"></label><button id="addM">Add</button></div><div id="msg" class="bad" role="alert"></div><datalist id="l_company"></datalist><datalist id="l_agent"></datalist><datalist id="l_product"></datalist><div id="review" class="gap" hidden><div id="warns"></div><div class="scroll"><table><thead><tr><th style="width:90px"></th><th style="width:170px">Company</th><th style="width:170px">Agent</th><th style="width:60px">Type</th><th style="width:250px">Scheme</th><th>Folio</th><th>Date</th><th>Invested ₹</th><th>Current ₹</th></tr></thead><tbody id="rv"></tbody></table></div></div></div></section>
 <section class="card"><div class="hd"><span class="num">3</span><div><h2>Download</h2><p>Excel with Summary, Company Wise, Agent Wise and All Holdings.</p></div></div><div class="bd"><div class="tot" id="tot"></div><div id="basis" class="mut"></div><div class="old"><b>New sheet</b><div class="gap"><button id="saveNew" disabled>Download new sheet</button></div></div><div class="old"><b>Add to my existing sheet</b><div class="gap"><input type="file" id="xl" accept=".xlsx"><label class="pick" for="xl">&#128196; Choose existing sheet</label><span class="name" id="xlName">No file selected</span><div id="xlInfo" class="mut gap"></div></div><div class="gap"><button id="saveOld" disabled>Add to existing sheet &amp; download</button></div></div><div id="saveMsg" class="mut gap" role="status"></div></div></section>
@@ -472,5 +494,55 @@ $('saveOld').onclick=()=>save(true);
 
 for(const i of['xl','st'])$(i).addEventListener('change',e=>{const n=[...e.target.files].map(f=>f.name);if(n.length)$(i+'Name').textContent=n.join(', ')},true);
 book=readBook(blankWorkbook());draw();
+</script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, setPersistence, inMemoryPersistence } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyADkd67rBpQyHTeZkFapixW1tBu_zZUG0c",
+  authDomain: "transaction-search-ng.firebaseapp.com",
+  projectId: "transaction-search-ng",
+  storageBucket: "transaction-search-ng.firebasestorage.app",
+  messagingSenderId: "913327997399",
+  appId: "1:913327997399:web:e1f777f9aae176d94e8b92"
+};
+const auth = getAuth(initializeApp(firebaseConfig));
+setPersistence(auth, inMemoryPersistence);
+
+const ALLOWED_EMAILS = ["ai@nagjua.com", "nagjua@yahoo.com"];
+const overlay = document.getElementById('loginOverlay');
+const errBox = document.getElementById('loginError');
+const logoutBtn = document.getElementById('logoutBtn');
+
+async function signIn() {
+  errBox.style.display = 'none';
+  try {
+    await signInWithEmailAndPassword(auth, document.getElementById('loginEmail').value.trim(), document.getElementById('loginPassword').value);
+  } catch (e) {
+    errBox.textContent = "Incorrect email or password.";
+    errBox.style.display = 'block';
+  }
+}
+document.getElementById('loginBtn').addEventListener('click', signIn);
+document.getElementById('loginPassword').addEventListener('keydown', e => { if (e.key === 'Enter') signIn(); });
+logoutBtn.addEventListener('click', () => signOut(auth));
+
+onAuthStateChanged(auth, user => {
+  if (user && ALLOWED_EMAILS.includes((user.email || '').toLowerCase())) {
+    overlay.style.display = 'none';
+    document.body.classList.add('authed');
+    logoutBtn.style.display = '';
+  } else {
+    document.body.classList.remove('authed');
+    overlay.style.display = 'flex';
+    logoutBtn.style.display = 'none';
+    if (user) {
+      errBox.textContent = "This account isn't authorized for this tool.";
+      errBox.style.display = 'block';
+      signOut(auth);
+    }
+  }
+});
 </script>
 </body></html>
