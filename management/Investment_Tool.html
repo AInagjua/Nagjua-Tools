@@ -322,7 +322,7 @@ function altis(pages){
     }
   }
   const others=extra.filter(h=>!seen.has(key(h.company,h.folio,h.scheme)));
-  return{holdings:out,totals,others};
+  return{holdings:out,totals,others:[]};
 }
 
 function parseStatement(pages){
